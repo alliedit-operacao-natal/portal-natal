@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://kkhzmywtuluacnrtkxue.supabase.co; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sephora | Console Service Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="rail" aria-hidden="true"></div>
+<div class="app">
+<header class="hdr">
+  <div class="logo" aria-label="Sephora">SEPHORA</div>
+  <div class="ttl"><div class="brand-ttl">Console Service Desk</div><p>Allied IT · Operação N1 e Monitoramento ao Vivo</p></div>
+  <div class="hmeta"><span class="chip">AMBIENTE SERVICE DESK</span></div>
+  <div class="brush" aria-hidden="true"></div>
+</header>
+<nav id="tabs"></nav>
+<main>
+  <div class="sec-head"><small>Operação N1 · Monitoramento em Tempo Real</small><h1 id="title"></h1></div>
+  <section id="cards"></section>
+  <div id="sdBanner" hidden></div>
+  <article id="mainCard">
+    <div class="line">
+      <span class="mark" aria-hidden="true"></span>
+      <h2 id="count"></h2>
+      <input id="q" placeholder="Buscar loja, técnico ou plantão" size="26" type="search">
+      <button type="button" id="sdRand" class="sd-tool" hidden>🎲 Sortear checkpoint</button>
+      <button type="button" id="sdAll" class="sd-tool" hidden>⚡ Checkpoint em todos</button>
+      <button type="button" id="sdCsv" class="sd-tool" hidden>⬇ CSV</button>
+      <button type="button" id="sdRep" class="sd-tool" hidden>🖨 Fechamento</button>
+      <button id="add" class="dark">＋ Alocar plantão</button>
+    </div>
+    <div style="overflow:auto" id="grid"></div>
+  </article>
+</main>
+<footer>Console Service Desk · Allied IT · Power Automate simulado · Horário UTC−3.</footer>
+</div>
+<dialog id="box"></dialog>
+<script src="core.js"></script>
+<script src="cloud.js"></script>
+<script src="servicedesk.page.js"></script>
+</body>
+</html>

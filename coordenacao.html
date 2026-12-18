@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://kkhzmywtuluacnrtkxue.supabase.co; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sephora | Coordenação Allied IT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="rail" aria-hidden="true"></div>
+<div class="app">
+<header class="hdr">
+  <div class="logo" aria-label="Sephora">SEPHORA</div>
+  <div class="ttl"><div class="brand-ttl">Coordenação Allied IT</div><p>Governança, Auditoria e Gestão de Técnicos</p></div>
+  <div class="hmeta" id="hdrMeta"><span class="chip demo">ACESSO Supabase RESTRITO</span></div>
+  <div class="brush" aria-hidden="true"></div>
+</header>
+<div id="authGate" hidden></div>
+<nav id="tabs" hidden></nav>
+<main id="appMain" hidden>
+  <div class="sec-head"><small>Governança · Sessão Autenticada Supabase</small><h1 id="title"></h1></div>
+  <section id="cards"></section>
+  <div id="sdBanner" hidden></div>
+  <article id="mainCard">
+    <div class="line">
+      <span class="mark" aria-hidden="true"></span>
+      <h2 id="count"></h2>
+      <input id="q" placeholder="Buscar loja, técnico ou registro" size="26" type="search">
+      <button type="button" id="sdCsv" class="sd-tool" hidden>⬇ CSV</button>
+      <button type="button" id="sdRep" class="sd-tool" hidden>🖨 Fechamento</button>
+      <button id="add" class="dark" hidden>＋ Novo técnico</button>
+    </div>
+    <div style="overflow:auto" id="grid"></div>
+  </article>
+</main>
+<footer>Coordenação Allied IT · Governança &amp; Auditoria · Horário UTC−3.</footer>
+</div>
+<dialog id="box"></dialog>
+
+<script src="core.js"></script>
+<script src="cloud.js"></script>
+<script src="coordenacao.page.js"></script>
+</body>
+</html>

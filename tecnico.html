@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://kkhzmywtuluacnrtkxue.supabase.co; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sephora | Área do Técnico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="rail" aria-hidden="true"></div>
+<div class="app">
+<header class="hdr">
+  <div class="logo" aria-label="Sephora">SEPHORA</div>
+  <div class="ttl"><div class="brand-ttl">Área do Técnico</div><p>Allied IT · Check-in, Presença QR e Chamados</p></div>
+  <div class="hmeta" id="hdrMeta"><span class="chip" id="modeChip">OPERAÇÃO</span></div>
+  <div class="brush" aria-hidden="true"></div>
+</header>
+<main>
+  <section id="flowPanel" class="t-card" hidden><strong>Fluxo 01 · Homologação</strong><p id="flowNote" role="status"></p><button type="button" id="flowConnect">Selecionar pasta Fluxo01_Homologacao</button></section>
+  <section id="techView"></section>
+</main>
+<footer>Sephora · Allied IT · Horário UTC−3 · Conectado ao Supabase.</footer>
+</div>
+<dialog id="box"></dialog>
+<script src="core.js"></script>
+<script src="cloud.js"></script>
+<script src="tecnico.page.js"></script>
+</body>
+</html>

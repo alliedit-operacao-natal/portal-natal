@@ -1,0 +1,150 @@
+
+Cloud.start('coordenacao',function(){
+"use strict";
+const Auth=window.AuthGate,C=window.SephoraCore,{$,esc,norm,digits,phoneFmt,cpfFmt,fmtHm,today,key}=C;
+const ROLE='coordenacao',PAGES=['Operação ao vivo','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Auditoria & Segurança'];
+const box=$('box'),closeBtn='<button style="float:right" data-close-dialog>Fechar</button>';
+let data=[],snapshot='',page=0,f=-1,sdNotice='';
+
+function persist(){Cloud.save(data,snapshot);snapshot=JSON.stringify(data)}
+function showApp(sess){
+ $('authGate').hidden=true;$('tabs').hidden=false;$('appMain').hidden=false;
+ $('hdrMeta').innerHTML='<div class="sess-box"><span class="sess-pill"><b>'+esc(sess.name)+'</b> · '+esc(sess.email)+'</span><button type="button" class="btn-logout" id="btnLogout">Sair</button></div>';
+ $('btnLogout').onclick=Cloud.logout;
+ data=C.loadShifts();snapshot=JSON.stringify(data);
+ draw();
+}
+const {baseStores,directory}=C;
+// Base de teste do navegador. A chave da loja permanece estável ao editar o nome.
+const staffData=Cloud.staffData;
+async function staffForm(id){
+ let source;
+ try{source=await staffData()}catch(err){alert('Falha ao abrir a base local. '+err.message);return}
+ const list=source.rows,t=list.find(v=>v.id===id)||{};box.className='';
+ box.innerHTML=closeBtn+'<h2>'+(id?'Editar técnico':'Novo técnico')+'</h2><form id="staffForm" autocomplete="off">'+[['name','Nome completo',120,'Nome e sobrenome'],['cpf','CPF',14,'000.000.000-00'],['rg','RG (opcional)',25,'Se houver'],['tel','Telefone com DDD',16,'(00) 00000-0000']].map(([k,lb,n,h])=>'<label>'+lb+'<input id="reg_'+k+'" maxlength="'+n+'" '+(k==='rg'?'':'required ')+(k==='tel'||k==='cpf'?'inputmode="numeric" ':'')+'placeholder="'+h+'" value="'+esc(k==='cpf'?cpfFmt(t.cpf||''):k==='tel'?phoneFmt(t.tel||''):t[k]||'')+'"></label>').join('')+
+ '<label>Loja de vínculo<select required id="reg_store"><option value="">Selecione a loja</option>'+
+ source.stores.map(label=>'<option value="'+esc(label)+'"'+(label===t.store?' selected':'')+'>'+esc(label)+'</option>').join('')+
+ '</select></label><small>Supabase · Use apenas dados fictícios.</small><p id="errorMsg" role="alert"></p><button class="dark">Salvar técnico</button></form>';
+ box.showModal();
+ $('reg_cpf').onblur=()=>{$('reg_cpf').value=cpfFmt(digits($('reg_cpf').value))};
+ $('reg_tel').onblur=()=>{$('reg_tel').value=phoneFmt(digits($('reg_tel').value))};
+ $('staffForm').onsubmit=async e=>{
+  e.preventDefault();
+  const get=k=>$('reg_'+k).value.trim().replace(/\s+/g,' '),name=get('name'),store=C.storeLabel(get('store')),cpf=digits(get('cpf')),tel=digits(get('tel')),rg=get('rg');
+  if(name.split(' ').length<2||!store)return $('errorMsg').textContent='Informe nome completo e loja.';
+  if(cpf.length!==11)return $('errorMsg').textContent='Informe os 11 dígitos do CPF.';
+  if(![10,11].includes(tel.length))return $('errorMsg').textContent='Informe telefone com DDD.';
+  if(list.some(v=>v.id!==id&&v.cpf===cpf))return $('errorMsg').textContent='Este CPF já está cadastrado.';
+  if(!source.stores.includes(store))return $('errorMsg').textContent='Selecione uma loja da lista.';
+ try{await staffData({id:id||key(),name,store,cpf,tel,rg},list)}
+ catch(err){$('errorMsg').textContent=err.message;return}
+  sdNotice='Cadastro do técnico '+name+' salvo.';box.close();draw();
+ };
+}
+function openQrPoster(store){
+ const info=C.storeQrPayload(store);box.className='';
+ box.innerHTML=closeBtn+'<div class="qr-poster"><div class="qp-brand">SEPHORA · PONTO DE VALIDAÇÃO TÉCNICA</div><h3>'+esc(info.store)+'</h3><div class="qp-svg">'+C.qrSvg(info.payload)+'</div><span class="qr-code-tag">VERIFICADOR: '+esc(info.secret)+'</span><p style="margin:12px 0 0;font-size:12px;color:var(--muted)">Fixar no ponto de validação técnica da loja. Rotacionar o segredo invalida imediatamente placas e fotos antigas.</p></div><div class="t-sub no-print" style="margin:14px 0 0"><button type="button" class="dark" data-print>Imprimir ponto de validação</button><button type="button" id="rotQrBtn">Rotacionar segredo</button></div>';
+ box.showModal();
+ $('rotQrBtn').onclick=()=>{C.rotateStoreQr(info.store);openQrPoster(info.store);draw()};
+}
+function openReport(){
+ const now=Date.now();let pres=0,net=0,cp=0,cpf=0,calls=0,exc=0;
+ const rows=data.map(x=>{const d=C.shiftDiag(x,now),h=C.shiftHours(x,now);if(x.entrada)pres++;net+=h.netMin;cp+=d.doneCp.length;cpf+=d.failedCp.length;calls+=(x.chamados||[]).length;if(h.exc.length)exc++;return {x,d,h}});
+ box.className='wide';
+ box.innerHTML=closeBtn+'<div class="rep-head"><div><div class="rep-brand">SEPHORA · COORDENAÇÃO ALLIED IT</div><h2 style="margin:2px 0 0">Fechamento Executivo Diário</h2></div><small>Data: '+esc(today().split('-').reverse().join('/'))+' · '+fmtHm(now)+' (UTC−3)</small></div>'+
+  '<div class="rep-kpis"><div class="rep-kpi"><small>Plantões / Presença</small><b>'+pres+'/'+data.length+'</b></div><div class="rep-kpi ok"><small>Horas Líquidas</small><b>'+Math.floor(net/60)+'h '+String(net%60).padStart(2,'0')+'m</b></div><div class="rep-kpi ok"><small>Checkpoints QR</small><b>'+cp+'</b></div><div class="rep-kpi '+(cpf?'red':'')+'"><small>Falhas CP</small><b>'+cpf+'</b></div><div class="rep-kpi '+(exc?'red':'')+'"><small>Chamados / Exceções</small><b>'+calls+' / '+exc+'</b></div></div>'+
+  '<div class="rep-tbl-wrap"><table><thead><tr><th>Loja / OS</th><th>Técnico</th><th>Entrada / Saída</th><th>Pausa</th><th>H. Líq.</th><th>QR</th><th>Chamados</th><th>Status</th></tr></thead><tbody>'+
+  rows.map(({x,d,h})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'</td><td>'+(x.entrada?fmtHm(Date.parse(x.entrada)):'—')+' / '+(x.saida?fmtHm(Date.parse(x.saida)):'—')+'</td><td>'+h.breakMin+'m</td><td><b>'+h.label+'</b></td><td>'+d.doneCp.length+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td></tr>').join('')+
+  '</tbody></table></div><div class="t-sub no-print" style="margin:14px 0 0"><button type="button" class="dark" data-print>Imprimir / Salvar PDF</button><button type="button" id="repCsvBtn">⬇ Baixar CSV</button></div>';
+ box.showModal();
+ $('repCsvBtn').onclick=()=>{const fn=C.downloadCsv(C.buildDailyCsv(data,Date.now(),false),'fechamento-coordenacao');sdNotice='Exportado '+fn;draw()};
+}
+function openDetail(i){
+ const x=data[i],d=C.shiftDiag(x,Date.now());box.className='';
+ box.innerHTML=closeBtn+'<h2>'+esc(x.loja)+' · '+esc(x.id)+'</h2><p>'+esc(x.tecnico)+' · '+esc(x.hora)+' – '+esc(x.end||'—')+' · <em class="'+d.pill+'">'+esc(d.label)+'</em><br>'+C.contactBtns(x,d,false)+'</p>'+
+  (x.replacements?.length?'<p><b>Substituições:</b> '+x.replacements.map(s=>esc(s.de)+' → '+esc(s.para)+' ('+esc(s.motivo)+')').join(' · ')+'</p>':'')+
+  (x.fraudAlerts?.length?'<p style="color:var(--red)"><b>Alertas QR bloqueados ('+x.fraudAlerts.length+'):</b> '+esc(x.fraudAlerts[0].reason)+'</p>':'')+
+  (x.chamados?.length?'<h3>Chamados na loja ('+x.chamados.length+')</h3>'+x.chamados.map(c=>'<p><b>'+esc(c.id)+' · '+esc(c.hora)+' · '+esc(c.cat)+'</b><br>'+esc(c.desc)+'<br><small>'+esc(c.status)+'</small></p>').join(''):'')+
+  '<h3>Histórico</h3>'+x.log.map(l=>'<p>'+esc(l)+'</p>').join('');
+ box.showModal();
+}
+function draw(){
+ const sess=Cloud.session();
+ const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
+ $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===1&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
+ $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{page=+b.dataset.pg;f=-1;$('q').value='';draw()});
+ $('sdCsv').hidden=page>2;$('sdRep').hidden=page>2;$('add').hidden=page!==3;
+ $('sdBanner').hidden=!sdNotice;
+ if(sdNotice){$('sdBanner').innerHTML='<div class="sd-ok-bar"><span>✓ '+esc(sdNotice)+'</span><button type="button" id="clsNot">Fechar</button></div>';$('clsNot').onclick=()=>{sdNotice='';draw()}}
+
+ if(page===5){
+  $('title').textContent='Auditoria & Segurança';
+  const authEvents=[];
+  const qrFraud=[];data.forEach(x=>(x.fraudAlerts||[]).forEach(a=>qrFraud.push({loja:x.loja,tecnico:x.tecnico,...a})));
+  const testUrl=new URL('demonstracao.html',location.href).href;
+  $('cards').innerHTML=[['Eventos de Login',authEvents.length],['Falhas / Bloqueios',authEvents.filter(e=>e.event==='login.falha'||e.event==='login.bloqueado').length],['Tentativas QR Bloqueadas',qrFraud.length],['Trocas de Técnico',data.reduce((a,x)=>a+(x.replacements?.length||0),0)]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
+  $('count').textContent='Log de Autenticação ('+authEvents.length+')';
+  $('grid').innerHTML='<div style="padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FAFAFA"><b>Link Test do Técnico:</b><code style="background:#fff;border:1px solid var(--line);padding:4px 8px;border-radius:6px;font-size:12px">'+esc(testUrl)+'</code><button type="button" id="copyTestUrl" class="sd-tool">Copiar Link Test</button></div>'+
+   '<table><thead><tr><th>Data / Hora</th><th>Perfil</th><th>Evento</th><th>E-mail</th><th>Detalhe</th></tr></thead><tbody>'+
+   authEvents.map(e=>'<tr><td>'+esc(new Date(e.at).toLocaleString('pt-BR'))+'</td><td>'+esc(e.role)+'</td><td><em class="'+(e.event==='login.sucesso'?'s3':e.event.includes('bloqueado')||e.event.includes('falha')?'s2':'s0')+'">'+esc(e.event)+'</em></td><td>'+esc(e.email)+'</td><td>'+esc(e.detail)+'</td></tr>').join('')+
+   '</tbody></table>'+(!authEvents.length?'<p style="padding:24px;text-align:center">Sem eventos de autenticação ainda.</p>':'');
+  $('copyTestUrl').onclick=async()=>{try{await navigator.clipboard.writeText(testUrl);sdNotice='Link Test do Técnico copiado!';draw()}catch{}};
+  return;
+ }
+ if(page===3){
+  $('title').textContent='Técnicos (Acesso Restrito)';$('cards').innerHTML='';
+  const rows=C.directory().filter(t=>!q||norm(t.name+' '+t.store).includes(q)||digits(q)&&t.cpf.includes(digits(q))).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  $('count').textContent='Cadastros ('+rows.length+')';
+  $('grid').innerHTML='<table><thead><tr><th>Nome completo</th><th>Loja</th><th>Telefone</th><th>CPF</th><th>RG</th><th></th></tr></thead><tbody>'+rows.map(t=>'<tr><td><b>'+esc(t.name)+'</b></td><td>'+esc(t.store)+'</td><td>'+esc(phoneFmt(t.tel))+'</td><td>***.***.***-'+esc(t.cpf.slice(-2))+'</td><td>'+(t.rg?'••••'+esc(t.rg.slice(-2)):'—')+'</td><td><button type="button" data-ed="'+esc(t.id)+'">Editar</button></td></tr>').join('')+'</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Cadastre o primeiro técnico.</p>':'');
+  $('grid').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>staffForm(b.dataset.ed));
+  return;
+ }
+ if(page===4){
+  $('title').textContent='Pontos de validação técnica (Gestão & Rotação)';$('cards').innerHTML='';
+  const stores=C.allStores(data).filter(s=>!q||norm(s).includes(q));
+  $('count').textContent='Lojas ('+stores.length+')';
+  $('grid').innerHTML='<table><thead><tr><th>QR</th><th>Loja</th><th>Verificador</th><th>Ações</th></tr></thead><tbody>'+stores.map(s=>{const info=C.storeQrPayload(s);return '<tr><td class="qr-mini">'+C.qrSvg(info.payload)+'</td><td><b>'+esc(s)+'</b><small>'+esc(info.payload)+'</small></td><td><span class="qr-code-tag">'+esc(info.secret)+'</span></td><td><button type="button" data-qr="'+esc(s)+'">Ponto de validação técnica ›</button> <button type="button" data-rot="'+esc(s)+'">Rotacionar segredo</button></td></tr>'}).join('')+'</tbody></table>';
+  $('grid').querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>openQrPoster(b.dataset.qr));
+  $('grid').querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{C.rotateStoreQr(b.dataset.rot);sdNotice='Segredo QR rotacionado para '+b.dataset.rot+'.';draw()});
+  return;
+ }
+ if(page===1){
+  $('title').textContent='Central de Alertas e Exceções';
+  const filt=alerts.filter(a=>!q||norm(a.loja+' '+a.tecnico+' '+a.msg).includes(q));
+  $('cards').innerHTML=[['Total de alertas',alerts.length],['Atrasos / Faltas',alerts.filter(a=>a.cat==='absent').length],['Checkpoints / Pausa',alerts.filter(a=>a.cat==='cp_fail').length],['Segurança / Fraude',alerts.filter(a=>a.cat==='fraud').length],['Apoio Service Desk',alerts.filter(a=>a.cat==='call').length]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
+  $('count').textContent='Alertas ('+filt.length+')';
+  $('grid').innerHTML='<table><thead><tr><th>Prioridade</th><th>Loja / Técnico</th><th>Ocorrência</th><th>Hora</th><th></th></tr></thead><tbody>'+filt.map(a=>'<tr><td><em class="'+a.sevCls+'">'+esc(a.sevLabel)+'</em></td><td><b>'+esc(a.loja)+'</b><small>'+esc(a.tecnico)+'</small></td><td style="white-space:normal;min-width:220px">'+esc(a.msg)+'</td><td>'+esc(a.when)+'</td><td><button type="button" data-det="'+a.i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
+  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
+  return;
+ }
+ if(page===2){
+  $('title').textContent='Chamados das Lojas';
+  const all=[];data.forEach((x,i)=>(x.chamados||[]).forEach(c=>all.push({x,i,c})));
+  $('cards').innerHTML=[['Total registrados',all.length],['Aguardando Apoio SD',all.filter(o=>o.c.status!=='Resolvido em loja').length],['Resolvidos em loja',all.filter(o=>o.c.status==='Resolvido em loja').length]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
+  $('count').textContent='Chamados ('+all.length+')';
+  $('grid').innerHTML='<table><thead><tr><th>ID / Hora</th><th>Loja / Técnico</th><th>Categoria</th><th>Descrição</th><th>Status</th></tr></thead><tbody>'+all.map(({x,c})=>'<tr><td>'+esc(c.id)+'<small>'+esc(c.hora)+'</small></td><td><b>'+esc(x.loja)+'</b><small>'+esc(x.tecnico)+'</small></td><td>'+esc(c.cat)+'</td><td style="white-space:normal;min-width:220px">'+esc(c.desc)+'</td><td><em class="'+(c.status==='Resolvido em loja'?'s3':'s2')+'">'+esc(c.status)+'</em></td></tr>').join('')+'</tbody></table>';
+  return;
+ }
+ $('title').textContent='Operação ao vivo (Coordenação)';
+ const en=data.map((x,i)=>({x,i,d:C.shiftDiag(x,now)})).filter(({x,d})=>!q||norm(x.loja+' '+x.id+' '+x.tecnico+' '+d.label).includes(q));
+ const isIn=d=>['active','cp_wait','break','break_over','cp_fail'].includes(d.kind),isLA=d=>['late','absent'].includes(d.kind),isCp=d=>['cp_fail','cp_wait','break_over'].includes(d.kind)||d.fraudCount>0;
+ $('cards').innerHTML=[['Lojas na Operação',en.length],['Técnicos em Loja',en.filter(o=>isIn(o.d)).length],['Atrasos / Faltas',en.filter(o=>isLA(o.d)).length],['Alertas Checkpoint / QR',en.filter(o=>isCp(o.d)).length],['Turnos Concluídos',en.filter(o=>o.d.kind==='done').length]].map(([t,n],i)=>'<button class="'+(f===i-1?'on':'')+'" data-f="'+(i-1)+'">'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
+ $('cards').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});
+ const rows=en.filter(({d})=>f<0||(f===0&&isIn(d))||(f===1&&isLA(d))||(f===2&&isCp(d))||(f===3&&d.kind==='done'));
+ $('count').textContent='Plantões ('+rows.length+')';
+ $('grid').innerHTML='<table><thead><tr><th>Loja / Plantão</th><th>Técnico</th><th>Entrada / Janela</th><th>Checkpoints QR</th><th>Chamados</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'<br>'+C.contactBtns(x,d,true)+'</td><td>'+(x.entrada?'<b>'+fmtHm(Date.parse(x.entrada))+'</b>':'Prev. '+esc(x.hora))+'<small>'+esc(x.hora)+' – '+esc(x.end||'—')+'</small></td><td>'+d.doneCp.length+' confirm.'+(d.failedCp.length?'<small style="color:var(--red);font-weight:700">'+d.failedCp.length+' falha</small>':'')+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td><button type="button" data-det="'+i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
+ $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
+}
+
+$('add').onclick=()=>staffForm();
+$('sdCsv').onclick=()=>{const fn=C.downloadCsv(C.buildDailyCsv(data,Date.now(),false),'fechamento-coordenacao');sdNotice='Exportado '+fn;draw()};
+$('sdRep').onclick=openReport;$('q').oninput=draw;
+showApp(Cloud.session());
+setInterval(async()=>{
+ if(box.open||document.activeElement?.matches('input,textarea,select'))return;
+ try{
+  const fresh=await Cloud.refresh()
+  if(fresh&&!box.open){data=fresh;snapshot=JSON.stringify(data);draw()}
+ }catch(e){document.querySelector('.app').hidden=true;document.getElementById('syncState').textContent='Acesso indisponível. '+e.message}
+},15000)
+});
