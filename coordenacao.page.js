@@ -2,7 +2,7 @@
 Cloud.start('coordenacao',function(){
 "use strict";
 const Auth=window.AuthGate,C=window.SephoraCore,{$,esc,norm,digits,phoneFmt,cpfFmt,fmtHm,today,key}=C;
-const ROLE='coordenacao',PAGES=['Operação ao vivo','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Auditoria & Segurança'];
+const ROLE='coordenacao',PAGES=['Operação ao vivo','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Auditoria & Segurança','Dashboard'];
 const box=$('box'),closeBtn='<button style="float:right" data-close-dialog>Fechar</button>';
 let data=[],snapshot='',page=0,f=-1,sdNotice='';
 
@@ -72,7 +72,7 @@ function draw(){
  const sess=Cloud.session();
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
  $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===1&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
- $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{page=+b.dataset.pg;f=-1;$('q').value='';draw()});
+ $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(PAGES[+b.dataset.pg]==='Dashboard'){location.href='dashboard.html';return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
  $('sdCsv').hidden=page>2;$('sdRep').hidden=page>2;$('add').hidden=page!==3;
  $('sdBanner').hidden=!sdNotice;
  if(sdNotice){$('sdBanner').innerHTML='<div class="sd-ok-bar"><span>✓ '+esc(sdNotice)+'</span><button type="button" id="clsNot">Fechar</button></div>';$('clsNot').onclick=()=>{sdNotice='';draw()}}

@@ -2,6 +2,7 @@
 'use strict'
 const url='https://kkhzmywtuluacnrtkxue.supabase.co',apikey='sb_publishable_dcVZwrkuBK6z6korPB3BSQ_BgFtE4rl'
 const sessionKey='natal.auth.v1', C=SephoraCore
+let reportData=null
 let auth,role,staff=[],qr={},shifts=[],access=null,chain=Promise.resolve(),busy=0,failed=false
 const read=()=>JSON.parse(localStorage.getItem(sessionKey)||'null')
 const session=()=>auth?{email:auth.user.email,name:'Coordenação'}:role==='cliente'?{email:'Leitura',name:'Sephora'}:null
@@ -55,7 +56,11 @@ async function start(profile,render){
  }else if(role!=='tecnico'){
   auth=read()
   if(!auth)return login()
-  try{hydrate(await admin('ler'))}catch(e){auth=null;return login(e.message)}
+  try{
+   if(role==='dashboard')reportData=await rpc('dashboard',{})
+   else hydrate(await admin('ler'))
+  }catch(e){auth=null;return login(e.message)}
+  if(role==='dashboard')action('Voltar à Coordenação',()=>location.href='coordenacao.html')
   action('Sair',logout)
   if(role==='coordenacao'){
    action('Gerar link do cliente',async()=>{
@@ -82,7 +87,7 @@ function login(message){
    const signup=e.submitter?.value==='signup'
    const login=await request('/auth/v1/'+(signup?'signup':'token?grant_type=password'),{email:form.querySelector('#cloudEmail').value.trim(),password:form.querySelector('#cloudPass').value})
    if(!login.access_token){msg.textContent='Confira seu e-mail de confirmação antes de entrar.';return}
-   auth=login;await admin('ler');localStorage.setItem(sessionKey,JSON.stringify(login));location.reload()
+   auth=login;if(role==='dashboard')await rpc('dashboard',{});else await admin('ler');localStorage.setItem(sessionKey,JSON.stringify(login));location.reload()
   }catch(err){auth=null;msg.textContent=err.message}
  }
 }
@@ -101,7 +106,7 @@ function save(data,before){
  }
 }
 window.addEventListener('beforeunload',e=>{if(busy||failed){e.preventDefault();e.returnValue=true}})
-window.Cloud={start,staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,load:()=>shifts,
+window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,load:()=>shifts,
  async check(nome,loja,leitura){const r=await rpc('ponto',{nome_in:nome,codigo:loja.slice(0,4),leitura});access={...r,leitura};return r},
  async refresh(){if(busy||failed)return null
  const res=role==='cliente'?await rpc('cliente',{chave:location.hash.slice(1)}):await admin('ler')
