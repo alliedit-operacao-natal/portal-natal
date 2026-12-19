@@ -218,6 +218,11 @@ async function start(profile,render){
    }
   }
   return techLoginScreen(render)
+ }else if(role==='loja'){
+  panel.hidden=false
+  status('Ponto de validação · Loja')
+  render()
+  return
  }else{
   auth=read()
   if(!auth)return login()
@@ -268,7 +273,7 @@ function save(data,before){
  }
 }
 window.addEventListener('beforeunload',e=>{if(busy||failed){e.preventDefault();e.returnValue=true}})
-window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,load:()=>shifts,
+window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,load:()=>shifts,
  techProfile:()=>access?{id:access.id,usuario:access.usuario,nome:access.nome,loja:access.loja}:null,
  clientLink:()=>clientLinkInfo,
  async check(nome,loja,leitura){

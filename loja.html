@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://kkhzmywtuluacnrtkxue.supabase.co; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sephora | Ponto de Validação Técnica da Loja</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+#storeWrap{max-width:560px;margin:8px auto 16px;display:flex;flex-direction:column;gap:14px}
+.qr-poster-lg{border:2px solid var(--black);border-radius:var(--radius);padding:26px 22px;text-align:center;background:var(--white);box-shadow:var(--shadow)}
+.qr-poster-lg .qp-brand{font-family:var(--display);font-weight:800;font-size:12.5px;letter-spacing:.22em;color:var(--red);margin-bottom:6px}
+.qr-poster-lg h2{font-family:var(--display);font-weight:800;font-size:22px;margin:0 0 14px;color:var(--black);line-height:1.2}
+.qr-poster-lg .qp-svg{width:min(280px,78vw);aspect-ratio:1;margin:0 auto 14px;border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--white)}
+.qr-poster-lg .qp-svg svg{width:100%;height:100%;display:block}
+.qr-poster-lg .qp-hint{margin:12px 0 0;font-size:12.5px;color:var(--muted)}
+.qr-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+.qr-actions button{min-height:42px;font-weight:700;font-size:13px;padding:0 14px;border-radius:10px}
+.qr-empty{text-align:center;color:var(--muted);padding:24px 16px}
+@media print{
+  #cloudBar,#storeSelectorCard,.no-print{display:none!important}
+  .app,main,#storeWrap{display:block!important;padding:0!important;margin:0!important;max-width:none!important}
+  .qr-poster-lg{box-shadow:none;border:2px solid #000;max-width:460px;margin:32px auto}
+}
+</style>
+</head>
+<body>
+<div class="rail" aria-hidden="true"></div>
+<div class="app">
+<header class="hdr">
+  <div class="logo" aria-label="Sephora">SEPHORA</div>
+  <div class="ttl"><div class="brand-ttl">Ponto de Validação Técnica</div><p>QR Code Oficial da Loja</p></div>
+  <div class="hmeta"><span class="chip">ACESSO LOJA</span></div>
+  <div class="brush" aria-hidden="true"></div>
+</header>
+<main>
+  <div id="storeWrap">
+    <section class="t-card no-print" id="storeSelectorCard">
+      <div class="ch"><span class="mark"></span><h2>Selecione sua loja</h2><span class="note" id="storeCount"></span></div>
+      <label>Buscar por código ou nome
+        <input type="search" id="qStore" placeholder="Ex.: 2303, Morumbi, JK Iguatemi" autocomplete="off">
+      </label>
+      <label>Loja
+        <select id="storePick"><option value="">Carregando lojas…</option></select>
+      </label>
+    </section>
+    <section id="qrBox"></section>
+  </div>
+</main>
+<footer>Sephora · Ponto de Validação Técnica · Apresente este QR Code ao técnico presencial.</footer>
+</div>
+<script src="core.js?v=9514a1744079"></script>
+<script src="cloud.js?v=d0a0fcd9c853"></script>
+<script src="loja.page.js?v=1fc51af84093"></script>
+</body>
+</html>
