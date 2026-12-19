@@ -272,8 +272,7 @@ function shiftDiag(x,now=Date.now()){
  const failedCp=due.filter(t=>now>=t+900000);
  const pendingCp=due.filter(t=>now<t+900000);
  const doneCp=slots.filter(t=>!!x.marks?.[t]);
- const onBreak=Boolean(x.s===2&&x.pauseUntil&&x.pauseUntil>now);
- const breakOver=Boolean(x.s===2&&x.pauseUntil&&now>x.pauseUntil);
+ const onBreak=false,breakOver=false;
  const lateMin=!x.entrada&&x.s<2&&!isNaN(start)?Math.floor((now-start)/60000):0;
  const openCalls=(x.chamados||[]).filter(c=>c.status!=='Resolvido em loja');
  const fraudCount=(x.fraudAlerts?.length||0)+(x.chamados||[]).filter(c=>c.foto?.duplicate).length;
@@ -284,10 +283,8 @@ function shiftDiag(x,now=Date.now()){
  else if(!x.entrada&&lateMin>=10){kind='late';label='Atrasado (+'+lateMin+'m)';pill='s2'}
  else if(!x.entrada){kind='waiting';label='Aguardando check-in';pill='s0'}
  else if(failedCp.length){kind='cp_fail';label='Falha no checkpoint';pill='s2'}
- else if(breakOver){kind='break_over';label='Intervalo excedido';pill='s2'}
  else if(pendingCp.length){kind='cp_wait';label='Checkpoint enviado';pill='s1'}
- else if(onBreak){kind='break';label='Em intervalo até '+fmtHm(x.pauseUntil);pill='s0'}
- const canSendCp=Boolean(x.s===2&&x.entrada&&!due.length&&!onBreak&&!breakOver);
+ const canSendCp=Boolean(x.s===2&&x.entrada&&!due.length);
  return {start,end,slots,due,failedCp,pendingCp,doneCp,onBreak,breakOver,lateMin,openCalls,fraudCount,hcFails,kind,label,pill,canSendCp};
 }
 function shiftHours(x,now=Date.now()){
@@ -296,17 +293,12 @@ function shiftHours(x,now=Date.now()){
   const endMs=x.saida?Date.parse(x.saida):(x.s===2?now:Date.parse(x.entrada));
   grossMin=Math.max(0,Math.round((endMs-Date.parse(x.entrada))/60000));
  }
- const breakMin=(x.pauses||[]).reduce((acc,p)=>{
-  const ini=Date.parse(p.inicio),fim=p.fim?Date.parse(p.fim):(x.pauseUntil?Math.min(now,x.pauseUntil):now);
-  return acc+Math.max(0,Math.round((fim-ini)/60000));
- },0);
- const netMin=Math.max(0,grossMin-breakMin);
+ const breakMin=0,netMin=grossMin;
  const fmtDur=m=>Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m';
  const d=shiftDiag(x,now),exc=[];
  if(d.kind==='absent')exc.push('Não compareceu (+'+d.lateMin+'m)');
  else if(d.kind==='late')exc.push('Atraso entrada (+'+d.lateMin+'m)');
  if(d.failedCp.length)exc.push('Falha checkpoint QR ('+d.failedCp.length+')');
- if(d.breakOver)exc.push('Intervalo excedido');
  if(d.fraudCount)exc.push('Alerta segurança QR/foto ('+d.fraudCount+')');
  if(d.openCalls.length)exc.push('Chamado pendente SD ('+d.openCalls.length+')');
  if(x.s===2&&x.entrada)exc.push('Em aberto');
@@ -321,10 +313,6 @@ function collectAlerts(data,now=Date.now()){
   if(d.failedCp.length){
    const mins=Math.floor((now-d.failedCp[0])/60000);
    list.push({sev:0,sevLabel:'Crítico',sevCls:'sev-crit',cat:'cp_fail',loja:x.loja,tecnico:x.tecnico,msg:'Falha no checkpoint QR solicitado às '+fmtHm(d.failedCp[0])+' (sem leitura há '+mins+' min).',when:fmtHm(d.failedCp[0]),i,action:'nudge'});
-  }
-  if(d.breakOver){
-   const mins=Math.floor((now-x.pauseUntil)/60000);
-   list.push({sev:1,sevLabel:'Atenção',sevCls:'sev-warn',cat:'cp_fail',loja:x.loja,tecnico:x.tecnico,msg:'Intervalo previsto até '+fmtHm(x.pauseUntil)+' excedido em '+mins+' min.',when:fmtHm(x.pauseUntil),i,action:'manage'});
   }
   if(x.fraudAlerts?.length)x.fraudAlerts.forEach(a=>list.push({sev:0,sevLabel:'Segurança',sevCls:'sev-sec',cat:'fraud',loja:x.loja,tecnico:x.tecnico,msg:a.reason,when:fmtHm(Date.parse(a.at)),i,action:'manage'}));
   (x.chamados||[]).forEach(c=>{
@@ -342,7 +330,6 @@ function techPhone(x){
 function waMessage(x,d){
  if(d.kind==='absent'||d.kind==='late')return 'Olá '+x.tecnico+', aqui é o Service Desk Allied IT (Sephora). Não identificamos seu check-in na loja '+x.loja+' previsto para às '+x.hora+'. Poderia confirmar sua previsão de chegada?';
  if(d.kind==='cp_fail'||d.kind==='cp_wait')return 'Olá '+x.tecnico+', aqui é o Service Desk Allied IT (Sephora). Há um checkpoint QR pendente na loja '+x.loja+'. Por favor, escaneie o Ponto de validação técnica para confirmar sua presença.';
- if(d.kind==='break_over')return 'Olá '+x.tecnico+', aqui é o Service Desk Allied IT (Sephora). O intervalo previsto até '+fmtHm(x.pauseUntil)+' na loja '+x.loja+' já encerrou. Por favor, retome o expediente no painel.';
  return 'Olá '+x.tecnico+', aqui é o Service Desk Allied IT (Sephora) referente ao plantão '+x.id+' na loja '+x.loja+'.';
 }
 function waUrl(x,d){const tel=techPhone(x);return tel?'https://wa.me/55'+tel+'?text='+encodeURIComponent(waMessage(x,d)):''}
@@ -354,17 +341,17 @@ function contactBtns(x,d,compact){
 const csvCell=v=>'"'+String(v??'').replaceAll('"','""').replace(/\r?\n/g,' ')+'"';
 function buildDailyCsv(data,now=Date.now(),sanitizeClient=false){
  const head=sanitizeClient
-  ?['Data','Codigo_Plantao','Loja','Tecnico','Janela_Prevista','Checkin_Real','QR_Entrada','Checkout_Real','Intervalo_Min','Horas_Liquidas','Checkpoints_OK','Chamados_Total','Chamados_Resolvidos','Status','Resumo_Final']
-  :['Data','Codigo_Plantao','Ticket_Sensr','Loja','Tecnico','Substituicoes','Janela_Prevista','Checkin_Real','QR_Entrada','Checkout_Real','Intervalo_Min','Horas_Liquidas','Checkpoints_OK','Checkpoints_Falhos','Chamados_Total','Chamados_Resolvidos','Chamados_Pendentes_SD','Excecoes_Auditoria','Status','Resumo_Final'];
+  ?['Data','Codigo_Plantao','Loja','Tecnico','QR_Entrada','Checkpoints_OK','Chamados_Total','Chamados_Resolvidos','Status','Resumo_Final']
+  :['Data','Codigo_Plantao','Ticket_Sensr','Loja','Tecnico','Substituicoes','Janela_Prevista','Checkin_Real','QR_Entrada','Checkout_Real','Horas_Atendimento','Checkpoints_OK','Checkpoints_Falhos','Chamados_Total','Chamados_Resolvidos','Chamados_Pendentes_SD','Excecoes_Auditoria','Status','Resumo_Final'];
  const lines=[head.join(';')];
  data.forEach(x=>{
   const d=shiftDiag(x,now),h=shiftHours(x,now),calls=x.chamados||[],resCount=calls.filter(c=>c.status==='Resolvido em loja').length;
   if(sanitizeClient){
-   lines.push([x.date,x.id,x.loja,x.tecnico,x.hora+'-'+(x.end||''),x.entrada?fmtHm(Date.parse(x.entrada)):'',x.qrCheckin?'SIM':'NAO',x.saida?fmtHm(Date.parse(x.saida)):'',h.breakMin,h.label,d.doneCp.length,calls.length,resCount,d.label,x.report?.resumo||''].map(csvCell).join(';'));
+   lines.push([x.date,x.id,x.loja,x.tecnico,x.qrCheckin?'SIM':'NAO',d.doneCp.length,calls.length,resCount,d.label,x.report?.resumo||''].map(csvCell).join(';'));
   }else{
    const os=data.find(v=>v.id===x.id&&v.outbox?.some(e=>e.evento==='chamado.criado'&&e.canal==='email'));
    const subs=(x.replacements||[]).map(s=>s.de+'->'+s.para+' ('+s.motivo+')').join(' | ');
-   lines.push([x.date,x.id,os?.ticket||'',x.loja,x.tecnico,subs,x.hora+'-'+(x.end||''),x.entrada?fmtHm(Date.parse(x.entrada)):'',x.qrCheckin?'SIM':'NAO',x.saida?fmtHm(Date.parse(x.saida)):'',h.breakMin,h.label,d.doneCp.length,d.failedCp.length,calls.length,resCount,d.openCalls.length,h.exc.join(' | '),d.label,x.report?.resumo||''].map(csvCell).join(';'));
+   lines.push([x.date,x.id,os?.ticket||'',x.loja,x.tecnico,subs,x.hora+'-'+(x.end||''),x.entrada?fmtHm(Date.parse(x.entrada)):'',x.qrCheckin?'SIM':'NAO',x.saida?fmtHm(Date.parse(x.saida)):'',h.label,d.doneCp.length,d.failedCp.length,calls.length,resCount,d.openCalls.length,h.exc.join(' | '),d.label,x.report?.resumo||''].map(csvCell).join(';'));
   }
  });
  return '\uFEFF'+lines.join('\r\n');

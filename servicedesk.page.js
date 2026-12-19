@@ -16,7 +16,6 @@ function sendManualCheckpoint(i,silent){
  const d=C.shiftDiag(x,now);
  if(x.s!==2||!x.entrada){if(!silent)alert('O técnico ainda não realizou check-in.');return false}
  if(d.due.length){if(!silent)alert('Já existe um checkpoint aguardando leitura.');return false}
- if(d.onBreak){if(!silent)alert('Técnico em intervalo até '+fmtHm(x.pauseUntil)+'.');return false}
  x.randomSlots??=[];x.manualSlots??=[];
  x.randomSlots.push(now);x.manualSlots.push(now);x.randomSlots.sort((a,b)=>a-b);
  x.log.unshift('Checkpoint enviado pelo Service Desk · '+fmtHm(now));
@@ -81,8 +80,8 @@ function openReport(){
  box.className='wide';
  box.innerHTML=closeBtn+'<div class="rep-head"><div><div class="rep-brand">SEPHORA · ALLIED IT</div><h2 style="margin:2px 0 0">Fechamento Diário da Operação</h2></div><small>Data: '+esc(today().split('-').reverse().join('/'))+' · '+fmtHm(now)+' (UTC−3)</small></div>'+
   '<div class="rep-kpis"><div class="rep-kpi"><small>Plantões / Presença</small><b>'+pres+'/'+data.length+'</b></div><div class="rep-kpi ok"><small>Horas Líquidas</small><b>'+Math.floor(net/60)+'h '+String(net%60).padStart(2,'0')+'m</b></div><div class="rep-kpi ok"><small>Checkpoints QR</small><b>'+cp+'</b></div><div class="rep-kpi '+(cpf?'red':'')+'"><small>Falhas CP</small><b>'+cpf+'</b></div><div class="rep-kpi '+(exc?'red':'')+'"><small>Chamados / Exceções</small><b>'+calls+' / '+exc+'</b></div></div>'+
-  '<div class="rep-tbl-wrap"><table><thead><tr><th>Loja / OS</th><th>Técnico</th><th>Entrada / Saída</th><th>Pausa</th><th>H. Líq.</th><th>QR</th><th>Chamados</th><th>Status / Exceções</th></tr></thead><tbody>'+
-  rows.map(({x,d,h})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'</td><td>'+(x.entrada?fmtHm(Date.parse(x.entrada)):'—')+' / '+(x.saida?fmtHm(Date.parse(x.saida)):'—')+'</td><td>'+h.breakMin+'m</td><td><b>'+h.label+'</b></td><td>'+d.doneCp.length+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td></tr>').join('')+
+  '<div class="rep-tbl-wrap"><table><thead><tr><th>Loja / OS</th><th>Técnico</th><th>Entrada / Saída</th><th>Duração</th><th>QR</th><th>Chamados</th><th>Status / Exceções</th></tr></thead><tbody>'+
+  rows.map(({x,d,h})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'</td><td>'+(x.entrada?fmtHm(Date.parse(x.entrada)):'—')+' / '+(x.saida?fmtHm(Date.parse(x.saida)):'—')+'</td><td><b>'+h.label+'</b></td><td>'+d.doneCp.length+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td></tr>').join('')+
   '</tbody></table></div><div class="t-sub no-print" style="margin:14px 0 0"><button type="button" class="dark" data-print>Imprimir / Salvar PDF</button><button type="button" id="repCsvBtn">⬇ Baixar CSV</button></div>';
  box.showModal();
  $('repCsvBtn').onclick=()=>{const fn=C.downloadCsv(C.buildDailyCsv(data,Date.now(),false),'fechamento-sephora');sdNotice='Exportado '+fn+' (sem tokens ou documentos pessoais).';draw()};
@@ -140,7 +139,7 @@ function draw(){
  if(page===1){
   $('title').textContent='Central de Alertas e Exceções';
   const filt=alerts.filter(a=>(f<0||(f===0&&a.cat==='absent')||(f===1&&a.cat==='cp_fail')||(f===2&&a.cat==='fraud')||(f===3&&a.cat==='call'))&&(!q||norm(a.loja+' '+a.tecnico+' '+a.msg).includes(q)));
-  $('cards').innerHTML=[['Total de alertas',alerts.length],['Atrasos / Faltas',alerts.filter(a=>a.cat==='absent').length],['Checkpoints / Pausa',alerts.filter(a=>a.cat==='cp_fail').length],['Segurança / Fraude',alerts.filter(a=>a.cat==='fraud').length],['Apoio Service Desk',alerts.filter(a=>a.cat==='call').length]].map(([t,n],i)=>'<button class="'+(f===i-1?'on':'')+'" data-f="'+(i-1)+'">'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
+  $('cards').innerHTML=[['Total de alertas',alerts.length],['Atrasos / Faltas',alerts.filter(a=>a.cat==='absent').length],['Checkpoints',alerts.filter(a=>a.cat==='cp_fail').length],['Segurança / Fraude',alerts.filter(a=>a.cat==='fraud').length],['Apoio Service Desk',alerts.filter(a=>a.cat==='call').length]].map(([t,n],i)=>'<button class="'+(f===i-1?'on':'')+'" data-f="'+(i-1)+'">'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
   $('cards').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});
   $('count').textContent='Alertas ativos ('+filt.length+')';
   $('grid').innerHTML='<table><thead><tr><th>Prioridade</th><th>Loja / Técnico</th><th>Ocorrência</th><th>Hora</th><th>Ação</th></tr></thead><tbody>'+filt.map(a=>'<tr><td><em class="'+a.sevCls+'">'+esc(a.sevLabel)+'</em></td><td><b>'+esc(a.loja)+'</b><small>'+esc(a.tecnico)+'</small>'+C.contactBtns(data[a.i],C.shiftDiag(data[a.i],now),true)+'</td><td style="white-space:normal;min-width:220px">'+esc(a.msg)+'</td><td>'+esc(a.when)+'</td><td>'+(a.cat==='absent'?'<button type="button" class="act-cp" data-sw="'+a.i+'">⇄ Trocar técnico</button>':'')+(a.action==='resolve'?'<button type="button" class="act-cp" data-rs="'+a.i+'" data-cid="'+esc(a.callId)+'">Resolver SD</button>':'')+'<button type="button" data-det="'+a.i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
