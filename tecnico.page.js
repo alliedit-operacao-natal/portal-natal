@@ -66,8 +66,9 @@ function resetTestSuite(){
  newShiftMode=true;techGps='';pendingPhoto=null;techHealth={pdv:true,mobile:true,pinpad:true,wifi:true};
  persist();draw();
 }
-function persist(){Cloud.save(data,snapshot);snapshot=JSON.stringify(data)}
+function persist(){if(previewMode)return;Cloud.save(data,snapshot);snapshot=JSON.stringify(data)}
 function notifyCheckpoint(x,slot){
+ if(previewMode)return;
  x.notifiedSlots??=[];if(x.notifiedSlots.includes(slot))return;
  x.notifiedSlots.push(slot);persist();
  C.playTone(880,140);setTimeout(()=>C.playTone(1174,180),170);
@@ -286,7 +287,15 @@ function grabGps(){
   },()=>finish(''),{enableHighAccuracy:true,timeout:12000,maximumAge:0})}catch{finish('')}
  });
 }
+function startPreview(){
+ if(!previewMode||data.some(v=>v.s===2))return;
+ const now=Date.now(),hc={...techHealth},failed=healthItems.filter(([k])=>!hc[k]).map(([,label])=>label);
+ const calls=failed.length?[{id:'CH-01',hora:fmtHm(now),cat:'PDV',equip:'Abertura de Loja',desc:'Falha no Health Check de abertura: '+failed.join(', '),status:'Apoio Service Desk'}]:[];
+ data=[{id:'PRÉVIA',isTestShift:true,loja:techStore,tecnico:techActor,date:today(),s:2,entrada:new Date(now).toISOString(),healthCheck:hc,obs:$('tObs').value.trim(),randomSlots:[],marks:{},chamados:calls,log:[]}];
+ newShiftMode=false;draw();
+}
 function techCheckin(idx,qrPayload,qrSnap,now=Date.now()){
+ if(previewMode)return;
  ;
  const loja=techStore||'';
  if(!loja)return alert('Confira a loja vinculada.');
@@ -313,14 +322,14 @@ function techCheckin(idx,qrPayload,qrSnap,now=Date.now()){
  const note=(obs||'Check-in presencial na loja')+(x.gpsCheckin?' · GPS: '+x.gpsCheckin:'')+(fails.length?' · Falhas Health Check: '+fails.join(', '):' · Health Check OK');
  if(!x.entrada){
   x.entrada=new Date(now).toISOString();
-  C.queueCheckin(data,x,note,isTest);
+  if(!previewMode)C.queueCheckin(data,x,note,isTest);
   x.log.unshift('Check-in registrado · '+fmtHm(now));
  }
  if(fails.length){
   const call={id:'CH-01',hora,cat:'PDV',equip:'Abertura de Loja',desc:'Falha no Health Check de abertura: '+fails.join(', '),status:'Apoio Service Desk'};
   x.chamados.unshift(call);
-  C.queueEvent(x,'ocorrencia.registrada',key(),{texto:'[Health Check] '+call.desc,chamado_loja:call});
-  C.replyDraft(data,x,x.outbox.at(-1));
+  if(!previewMode)C.queueEvent(x,'ocorrencia.registrada',key(),{texto:'[Health Check] '+call.desc,chamado_loja:call});
+  if(!previewMode)C.replyDraft(data,x,x.outbox.at(-1));
  }
  markCheck('checkin');
  techHealth={pdv:true,mobile:true,pinpad:true,wifi:true};newShiftMode=false;techGps='';pendingPhoto=null;persist();draw();flushOpenings();
@@ -335,7 +344,7 @@ function confirmCheckpoint(i,qrPayload,qrSnap){
  markCheck('checkpoint');persist();draw();
 }
 function triggerRandomTest(i){
- if(!isTest)return;
+ if(!isTest&&!previewMode)return;
  const x=data[i],now=Date.now();x.randomSlots??=[];
  const n=x.randomSlots.findIndex(t=>t>now&&!x.marks?.[t]);
  if(n>=0)x.randomSlots[n]=now;else x.randomSlots.push(now);
@@ -366,8 +375,8 @@ function addStoreCall(i){
  const foto=pendingPhoto?{...pendingPhoto}:null;
  const call={id:'CH-'+String(x.chamados.length+1).padStart(2,'0'),hora:fmtHm(Date.now()),cat,equip,desc,status,foto};
  x.chamados.unshift(call);
- C.queueEvent(x,'ocorrencia.registrada',key(),{texto:'['+cat+(equip?' · '+equip:'')+'] '+desc+' ('+status+')',chamado_loja:call});
- C.replyDraft(data,x,x.outbox.at(-1));
+ if(!previewMode)C.queueEvent(x,'ocorrencia.registrada',key(),{texto:'['+cat+(equip?' · '+equip:'')+'] '+desc+' ('+status+')',chamado_loja:call});
+ if(!previewMode)C.replyDraft(data,x,x.outbox.at(-1));
  x.log.unshift('Chamado '+call.id+' · '+cat+' · '+status);
  pendingPhoto=null;markCheck('call');persist();draw();
 }
@@ -387,8 +396,8 @@ function techCheckout(i){
  const resumo=$('tSummary').value.trim(),pendencias=$('tPending').value.trim();
  if(!resumo||!pendencias)return alert('Preencha o resumo e as pendências para finalizar.');
  x.s=3;x.saida=new Date(now).toISOString();x.report={resumo,pendencias};
- C.queueEvent(x,'relatorio.finalizado',x.visit+'-final',{assunto:'Relatório técnico | '+x.id+' | '+x.loja,relatorio:x.report,checkpoints:slots.map(t=>({previsto:new Date(t).toISOString(),registro:typeof x.marks?.[t]==='object'?x.marks[t].at:x.marks?.[t]||null,qr:!!x.marks?.[t]?.qr}))});
- C.replyDraft(data,x,x.outbox.find(e=>e.evento==='relatorio.finalizado'));
+ if(!previewMode)C.queueEvent(x,'relatorio.finalizado',x.visit+'-final',{assunto:'Relatório técnico | '+x.id+' | '+x.loja,relatorio:x.report,checkpoints:slots.map(t=>({previsto:new Date(t).toISOString(),registro:typeof x.marks?.[t]==='object'?x.marks[t].at:x.marks?.[t]||null,qr:!!x.marks?.[t]?.qr}))});
+ if(!previewMode)C.replyDraft(data,x,x.outbox.find(e=>e.evento==='relatorio.finalizado'));
  x.log.unshift('Expediente encerrado · '+fmtHm(now));
  markCheck('checkout');persist();draw();
 }
@@ -414,30 +423,30 @@ function draw(){
  if(token&&x)techActor=x.tecnico;
  const slots=x?(x.randomSlots||C.times(x).slots):[],due=x?slots.filter(t=>t<=now&&!x.marks?.[t]):[],done=x?slots.filter(t=>!!x.marks?.[t]):[];
  const badge=!x||!x.entrada?'<em class="s0">Aguardando início</em>':x.s===3?'<em class="s3">Expediente encerrado</em>':due.length?'<em class="s2">Checkpoint pendente</em>':'<em class="s1">Em loja · '+esc(x.loja)+'</em>';
- const alertBtn=x&&x.s===2?'<button type="button" id="tAlertBtn" class="t-alert-btn'+(alertsEnabled?' on':'')+'">'+(alertsEnabled?'🔔 Alertas ativos':'🔔 Ativar alertas')+'</button>':'';
- let html=(previewMode?'<div class="preview-note"><strong>Prévia Engemon IT</strong> · Sem registro de expediente ou envio de chamados.</div>':'')+renderTestDock()+'<div class="t-bar"><div class="t-id"><small>'+(isTest?'Ambiente de teste do técnico':esc(x?.loja||techStore||'Atendimento em loja'))+'</small><strong>'+esc(techActor||'Técnico autenticado')+'</strong></div>'+alertBtn+badge+'</div>';
+ const alertBtn=!previewMode&&x&&x.s===2?'<button type="button" id="tAlertBtn" class="t-alert-btn'+(alertsEnabled?' on':'')+'">'+(alertsEnabled?'🔔 Alertas ativos':'🔔 Ativar alertas')+'</button>':'';
+ let html=(previewMode?'<div class="preview-note"><strong>Prévia Engemon IT</strong> · Simulação local. Nada será enviado ao Sensr. Ao recarregar a página, os dados serão apagados.</div>':'')+renderTestDock()+'<div class="t-bar"><div class="t-id"><small>'+(isTest?'Ambiente de teste do técnico':esc(x?.loja||techStore||'Atendimento em loja'))+'</small><strong>'+esc(techActor||'Técnico autenticado')+'</strong></div>'+alertBtn+badge+'</div>';
  if(!x||!x.entrada){
 
   html+='<section class="t-card"><div class="ch"><span class="mark"></span><h2>Check-in em loja</h2></div>'+
-   '<p style="margin:0 0 12px;color:var(--muted)">Confira os equipamentos e escaneie o QR Code da loja para iniciar o atendimento.</p>'+
+   '<p style="margin:0 0 12px;color:var(--muted)">'+(previewMode?'Confira os equipamentos e avance para simular o atendimento.':'Confira os equipamentos e escaneie o QR Code da loja para iniciar o atendimento.')+'</p>'+
    '<form id="tCheckinForm">'+
    '<small style="display:block;font-weight:700;color:var(--ink);margin-bottom:6px">Equipamentos · toque para indicar uma falha</small><div class="hc-grid">'+
    healthItems.map(([k,lb])=>'<button type="button" id="hc_'+k+'" class="hc-btn'+(techHealth[k]?'':' bad')+'">'+esc(lb)+'<span>'+(techHealth[k]?'✓ OK':'✕ Falha')+'</span></button>').join('')+
    '</div>'+
    '<label>Observação inicial (opcional)<input id="tObs" maxlength="200"></label>'+
    '<p id="tGpsStatus" role="status" style="font-size:12px;color:var(--muted)">'+(previewMode?'GPS desativado na prévia.':'Ao validar o QR, o portal solicitará sua localização.')+'</p>'+
-   '<button class="dark t-btn">Escanear QR Code</button></form></section>';
+   '<button class="dark t-btn">'+(previewMode?'Avançar para o atendimento':'Escanear QR Code')+'</button></form></section>';
  }else if(x.s===3){
   const calls=x.chamados||[];
   html+='<div class="t-kpis"><div class="t-kpi ok"><small>Checkpoints QR</small><b>'+done.length+'</b></div><div class="t-kpi"><small>Chamados</small><b>'+calls.length+'</b></div></div>'+
    '<section class="t-card t-done"><div class="ch"><span class="mark ok"></span><h2>Atendimento encerrado · '+esc(x.loja)+'</h2><span class="note">'+esc(x.id)+'</span></div>'+
    (x.report?'<p><b>Resumo</b><br>'+esc(x.report.resumo).replaceAll('\n','<br>')+'</p><p><b>Pendências</b><br>'+esc(x.report.pendencias)+'</p>':'')+
-   (isTest?'<button type="button" class="dark t-btn" id="btnNewShift">Iniciar novo expediente de teste</button>':'')+'</section>';
+   ((isTest||previewMode)?'<button type="button" class="dark t-btn" id="btnNewShift">Reiniciar simulação</button>':'')+'</section>';
  }else{
   const calls=x.chamados||[],resolved=calls.filter(c=>c.status==='Resolvido em loja').length;
   const cpBox=due.length
-   ?'<div class="cp-alert"><h3>Checkpoint Randômico Ativo · '+fmtHm(due[0])+'</h3><p>'+(15-Math.floor((now-due[0])/60000)>0?'Escaneie o <b>Ponto de validação técnica de '+esc(x.loja)+'</b>. Prazo restante: <b>'+(15-Math.floor((now-due[0])/60000))+' min</b>.':'Checkpoint solicitado há <b>'+Math.floor((now-due[0])/60000)+' min</b>. Confirme agora.')+'</p><button type="button" class="cp-btn" id="btnCpQr">Escanear QR e Confirmar Presença</button></div>'
-    :'<div class="cp-ok"><p>Nenhum checkpoint pendente agora. As solicitações de QR aparecem durante o atendimento.</p>'+(done.length?'<div class="cp-hist">'+done.map(t=>'<em class="s3">✓ QR '+fmtHm(t)+'</em>').join('')+'</div>':'<p style="color:var(--muted);font-size:12px">Nenhuma confirmação ainda neste turno.</p>')+'<div class="t-sub" style="margin:0">'+(isTest?'<button type="button" id="btnSimCp">⚡ Simular alerta de checkpoint (teste)</button>':'')+'</div></div>';
+   ?'<div class="cp-alert"><h3>Checkpoint Randômico Ativo · '+fmtHm(due[0])+'</h3><p>'+(15-Math.floor((now-due[0])/60000)>0?'Escaneie o <b>Ponto de validação técnica de '+esc(x.loja)+'</b>. Prazo restante: <b>'+(15-Math.floor((now-due[0])/60000))+' min</b>.':'Checkpoint solicitado há <b>'+Math.floor((now-due[0])/60000)+' min</b>. Confirme agora.')+'</p><button type="button" class="cp-btn" id="btnCpQr">'+(previewMode?'Confirmar validação simulada':'Escanear QR e Confirmar Presença')+'</button></div>'
+    :'<div class="cp-ok"><p>Nenhum checkpoint pendente agora. As solicitações de QR aparecem durante o atendimento.</p>'+(done.length?'<div class="cp-hist">'+done.map(t=>'<em class="s3">✓ QR '+fmtHm(t)+'</em>').join('')+'</div>':'<p style="color:var(--muted);font-size:12px">Nenhuma confirmação ainda neste turno.</p>')+'<div class="t-sub" style="margin:0">'+((isTest||previewMode)?'<button type="button" id="btnSimCp">⚡ Simular alerta de checkpoint (teste)</button>':'')+'</div></div>';
   html+='<div class="t-kpis"><div class="t-kpi '+(due.length?'red':'ok')+'"><small>Checkpoints QR</small><b>'+done.length+'</b></div><div class="t-kpi"><small>Chamados</small><b>'+resolved+'/'+calls.length+'</b></div></div>'+
    '<section class="t-card"><div class="ch"><span class="mark'+(due.length?'':' ok')+'"></span><h2>Validações por QR Code</h2><span class="note">'+esc(x.loja)+'</span></div>'+cpBox+'</section>'+
    '<section class="t-card"><div class="ch"><span class="mark"></span><h2>Chamados da loja</h2><span class="note">'+calls.length+' no turno</span></div>'+
@@ -459,14 +468,14 @@ function draw(){
  if($('btnResetTest'))$('btnResetTest').onclick=resetTestSuite;
  if($('tAlertBtn'))$('tAlertBtn').onclick=()=>{alertsEnabled=true;C.playTone(880,100);if(typeof Notification!=='undefined'&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});draw()};
  healthItems.forEach(([k,lb])=>{if($('hc_'+k))$('hc_'+k).onclick=()=>{techHealth[k]=!techHealth[k];$('hc_'+k).className='hc-btn'+(techHealth[k]?'':' bad');$('hc_'+k).innerHTML=esc(lb)+'<span>'+(techHealth[k]?'✓ OK':'✕ Falha')+'</span>'}});
- if($('tCheckinForm'))$('tCheckinForm').onsubmit=e=>{e.preventDefault();if(previewMode)return alert('Prévia visual. Nenhum expediente será iniciado.');const loja=x?.loja||techStore;if(!loja)return alert('Confira a loja vinculada.');openQrScanner({title:'Validar QR Code da loja',store:loja,shiftIdx:idx,onValid:async q=>{
+ if($('tCheckinForm'))$('tCheckinForm').onsubmit=e=>{e.preventDefault();if(previewMode)return startPreview();const loja=x?.loja||techStore;if(!loja)return alert('Confira a loja vinculada.');openQrScanner({title:'Validar QR Code da loja',store:loja,shiftIdx:idx,onValid:async q=>{
  const start=Date.now(),btn=e.target.querySelector('.t-btn');
  gpsPending=true;btn.disabled=true;
  $('tGpsStatus').textContent='Obtendo localização…';
  try{techGps=await grabGps();techCheckin(idx,q.payload,q.snap,start)}
  finally{gpsPending=false;btn.disabled=false}
 }})};
- if($('btnCpQr'))$('btnCpQr').onclick=()=>openQrScanner({title:'Checkpoint Randômico · Ponto de validação técnica',store:x.loja,shiftIdx:idx,onValid:q=>confirmCheckpoint(idx,q.payload,q.snap)});
+ if($('btnCpQr'))$('btnCpQr').onclick=()=>previewMode?confirmCheckpoint(idx,'',''):openQrScanner({title:'Checkpoint Randômico · Ponto de validação técnica',store:x.loja,shiftIdx:idx,onValid:q=>confirmCheckpoint(idx,q.payload,q.snap)});
  if($('btnSimCp'))$('btnSimCp').onclick=()=>triggerRandomTest(idx);
  if($('btnPickPhoto'))$('btnPickPhoto').onclick=()=>$('tPhoto').click();
  if($('tPhoto'))$('tPhoto').onchange=e=>{if(e.target.files?.[0])handlePhotoPick(e.target.files[0])};
@@ -474,7 +483,7 @@ function draw(){
  if($('btnAutoSum'))$('btnAutoSum').onclick=()=>buildAutoSummary(idx);
  if($('btnNoPend'))$('btnNoPend').onclick=()=>{$('tPending').value='Nenhuma pendência.'};
  if($('tCheckoutForm'))$('tCheckoutForm').onsubmit=e=>{e.preventDefault();techCheckout(idx)};
- if($('btnNewShift'))$('btnNewShift').onclick=()=>{newShiftMode=true;techGps='';pendingPhoto=null;draw()};
+ if($('btnNewShift'))$('btnNewShift').onclick=()=>{if(previewMode)data=[];newShiftMode=true;techGps='';pendingPhoto=null;draw()};
  view.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>resolveStoreCall(idx,b.dataset.res));
 }
 let gpsPending=false;
@@ -509,6 +518,7 @@ async function checkAppUpdate(force=false){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAppUpdate(true)});
 setTimeout(()=>checkAppUpdate(true),15000);
 setInterval(async()=>{
+ if(previewMode)return;
  const editing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
  if(!previewMode&&!gpsPending&&!box.open&&!editing){
   try{
