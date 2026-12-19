@@ -225,18 +225,28 @@ function techCheckin(idx,qrPayload,qrSnap){
  markCheck('checkin');
  techHealth={pdv:true,mobile:true,pinpad:true,wifi:true};newShiftMode=false;techGps='';pendingPhoto=null;persist();draw();flushOpenings();
 }
+function closeOpenPauses(x,nowIso){
+ let closed=Boolean(x.pauseUntil||x.pauseStart);
+ x.pauseUntil=null;x.pauseStart=null;
+ if(x.pauses?.length){
+  x.pauses.forEach(p=>{if(!p.fim){p.fim=nowIso;closed=true}});
+ }
+ return closed;
+}
 function confirmCheckpoint(i,qrPayload,qrSnap){
  ;
- const x=data[i],now=Date.now(),slots=x.randomSlots||C.times(x).slots;
+ const x=data[i],now=Date.now(),nowIso=new Date(now).toISOString(),slots=x.randomSlots||C.times(x).slots;
 
  const due=slots.filter(t=>t<=now&&!x.marks?.[t]);if(!due.length)return;
  x.marks??={};
- due.forEach(t=>{x.marks[t]={at:new Date(now).toISOString(),qr:true,snap:qrSnap||''};x.log.unshift('Checkpoint randômico confirmado (QR) · '+fmtHm(t))});
+ if(closeOpenPauses(x,nowIso))x.log.unshift('Retorno do intervalo confirmado (QR) · '+fmtHm(now));
+ due.forEach(t=>{x.marks[t]={at:nowIso,qr:true,snap:qrSnap||''};x.log.unshift('Checkpoint randômico confirmado (QR) · '+fmtHm(t))});
  markCheck('checkpoint');persist();draw();
 }
 function startBreak(i,mins=90){
  const x=data[i],now=Date.now();
  if((x.randomSlots||[]).some(t=>t<=now&&!x.marks?.[t]))return alert('Confirme o checkpoint ativo antes de iniciar o intervalo.');
+ closeOpenPauses(x,new Date(now).toISOString());
  x.pauseStart=now;x.pauseUntil=now+mins*60000;
  x.pauses??=[];x.pauses.push({inicio:new Date(now).toISOString(),previstoFim:new Date(x.pauseUntil).toISOString(),fim:null});
  const endMs=C.times(x).end,shiftMs=(mins+10)*60000;
@@ -245,8 +255,8 @@ function startBreak(i,mins=90){
  markCheck('break');persist();draw();
 }
 function endBreak(i){
- const x=data[i],now=Date.now();x.pauseUntil=null;x.pauseStart=null;
- if(x.pauses?.length&&!x.pauses.at(-1).fim)x.pauses.at(-1).fim=new Date(now).toISOString();
+ const x=data[i],now=Date.now();
+ closeOpenPauses(x,new Date(now).toISOString());
  x.log.unshift('Retorno do intervalo às '+fmtHm(now));persist();draw();
 }
 function triggerRandomTest(i){
@@ -302,6 +312,7 @@ function techCheckout(i){
  const resumo=$('tSummary').value.trim(),pendencias=$('tPending').value.trim();
  if(!resumo||!pendencias)return alert('Preencha o resumo e as pendências para finalizar.');
  x.s=3;x.saida=new Date(now).toISOString();x.report={resumo,pendencias};
+ closeOpenPauses(x,x.saida);
  C.queueEvent(x,'relatorio.finalizado',x.visit+'-final',{assunto:'Relatório técnico | '+x.id+' | '+x.loja,relatorio:x.report,checkpoints:slots.map(t=>({previsto:new Date(t).toISOString(),registro:typeof x.marks?.[t]==='object'?x.marks[t].at:x.marks?.[t]||null,qr:!!x.marks?.[t]?.qr}))});
  C.replyDraft(data,x,x.outbox.find(e=>e.evento==='relatorio.finalizado'));
  x.log.unshift('Expediente encerrado · '+fmtHm(now));
