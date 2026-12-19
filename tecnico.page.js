@@ -8,9 +8,15 @@ const token='';
 if(isTest){$('modeChip').textContent='LINK TESTE ATIVO';$('modeChip').className='chip demo'}
 
 let data=C.loadShifts(),snapshot=JSON.stringify(data);
-let techActor=sessionStorage.natalNome||'',newShiftMode=false,techGps='',alertsEnabled=false,pendingPhoto=null,qrStream=null,qrScanTimer=null;
+const profile=Cloud.techProfile()||{};
+let techActor=profile.nome||'',newShiftMode=false,techGps='',alertsEnabled=false,pendingPhoto=null,qrStream=null,qrScanTimer=null;
+const techStore=profile.loja||'';
 let techHealth={pdv:true,mobile:true,pinpad:true,wifi:true};
 const box=$('box'),closeBtn='<button style="float:right" data-close-dialog>Fechar</button>';
+if(profile.usuario){
+ $('hdrMeta').innerHTML='<div class="sess-box"><span class="sess-pill"><b>'+esc(profile.usuario)+'</b></span><button type="button" class="btn-logout" id="btnLogout">Sair</button></div>';
+ $('btnLogout').onclick=Cloud.logout;
+}
 
 let flowFolder=null;
 function pendingOpenings(){
@@ -68,15 +74,13 @@ function notifyCheckpoint(x,slot){
 }
 function currentShift(){
  if(token)return data.findIndex(x=>x.token===token);
- const act=data.findIndex(x=>norm(x.tecnico)===norm(techActor)&&x.date===today()&&x.entrada&&x.s===2);
+ const mine=x=>norm(x.tecnico)===norm(techActor)&&(!techStore||norm(x.loja)===norm(techStore));
+ const act=data.findIndex(x=>mine(x)&&x.entrada&&x.s===2);
  if(act>=0)return act;
  if(newShiftMode)return -1;
- return data.findIndex(x=>norm(x.tecnico)===norm(techActor)&&x.date===today()&&x.entrada&&x.s===3);
-}
-function checkinStores(linked){
- const stores=C.allStores(data);
- if(linked&&!stores.includes(linked))stores.unshift(linked);
- return '<select id="tStore" required><option value="">Selecione a loja</option>'+stores.map(v=>'<option value="'+esc(v)+'"'+(v===linked?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
+ const sched=data.findIndex(x=>mine(x)&&!x.entrada&&x.s<2&&x.date===today());
+ if(sched>=0)return sched;
+ return data.findIndex(x=>mine(x)&&x.date===today()&&x.entrada&&x.s===3);
 }
 function stopQrScanner(){
  if(qrScanTimer){clearInterval(qrScanTimer);qrScanTimer=null}
@@ -168,8 +172,8 @@ function grabGps(){
 }
 function techCheckin(idx,qrPayload,qrSnap){
  ;
- const loja=$('tStore').value.trim(),end=$('tEnd').value;
- if(!loja||!end)return alert('Informe a loja e a previsão de saída.');
+ const loja=techStore||'',end=$('tEnd').value;
+ if(!loja||!end)return alert('Informe a previsão de saída.');
 
  const now=Date.now(),hora=fmtHm(now),dt=today();
  if(hora===end)return alert('O horário de saída precisa ser diferente da chegada.');
@@ -186,7 +190,7 @@ function techCheckin(idx,qrPayload,qrSnap){
  }else{
   let id=(isTest?'TST-':'EXP-')+dt.slice(8)+dt.slice(5,7)+'-'+crypto.randomUUID().slice(0,8).toUpperCase();
   while(data.some(v=>v.id===id))id=(isTest?'TST-':'EXP-')+dt.slice(8)+dt.slice(5,7)+'-'+String(Math.floor(100+Math.random()*900));
-  x={id,description:'Plantão presencial na loja '+loja,loja,servico:'Plantão em Loja',tecnico:techActor,tecnico_id:C.matchesStore(loja).find(t=>norm(t.name)===norm(techActor))?.id||null,hora,date:dt,end,interval:0,s:2,visit:key(),token:key(),randomSlots:slots,chamados:[],marks:{},gpsCheckin:techGps||'',healthCheck:hc,qrCheckin:{at:new Date(now).toISOString(),snap:qrSnap||''},isTestShift:isTest,log:['Expediente aberto na loja '+loja+' · Ponto de validação técnica validado']};
+  x={id,description:'Plantão presencial na loja '+loja,loja,servico:'Plantão em Loja',tecnico:techActor,tecnico_id:profile.id||C.matchesStore(loja).find(t=>norm(t.name)===norm(techActor))?.id||null,hora,date:dt,end,interval:0,s:2,visit:key(),token:key(),randomSlots:slots,chamados:[],marks:{},gpsCheckin:techGps||'',healthCheck:hc,qrCheckin:{at:new Date(now).toISOString(),snap:qrSnap||''},isTestShift:isTest,log:['Expediente aberto na loja '+loja+' · Ponto de validação técnica validado']};
   data.unshift(x);
  }
  const fails=healthItems.filter(([k])=>!hc[k]).map(([,lb])=>lb);
@@ -312,18 +316,18 @@ function draw(){
  const onBreak=x&&x.s===2&&x.pauseUntil&&x.pauseUntil>now;
  const badge=!x||!x.entrada?'<em class="s0">Fora de expediente</em>':x.s===3?'<em class="s3">Expediente encerrado</em>':due.length?'<em class="s2">Checkpoint pendente</em>':onBreak?'<em class="s0">Em intervalo</em>':'<em class="s1">Em loja · '+esc(x.loja)+'</em>';
  const alertBtn=x&&x.s===2?'<button type="button" id="tAlertBtn" class="t-alert-btn'+(alertsEnabled?' on':'')+'">'+(alertsEnabled?'🔔 Alertas ativos':'🔔 Ativar alertas')+'</button>':'';
- let html=renderTestDock()+'<div class="t-bar"><div class="t-id"><small>'+(isTest?'Ambiente de teste do técnico':'Atendimento em loja')+'</small><strong>'+esc(techActor||'Informe seu nome e a loja')+'</strong></div>'+alertBtn+badge+'</div>';
+ let html=renderTestDock()+'<div class="t-bar"><div class="t-id"><small>'+(isTest?'Ambiente de teste do técnico':'Atendimento em loja'+(techStore?' · '+esc(techStore):''))+'</small><strong>'+esc(techActor||'Técnico autenticado')+'</strong></div>'+alertBtn+badge+'</div>';
  if(!x||!x.entrada){
-  const linked=x?.loja||(isTest?'':C.directory().find(t=>norm(t.name)===norm(techActor))?.store||'');
+  const activeStore=x?.loja||techStore;
   html+='<section class="t-card"><div class="ch"><span class="mark"></span><h2>Check-in na Loja</h2><span class="note">QR Code obrigatório</span></div>'+
-   '<p style="margin:0 0 12px;color:var(--muted)">Ao chegar na loja, confira os equipamentos abaixo e escaneie o <b>Ponto de validação técnica</b> para abrir o expediente.</p>'+
-   '<form id="tCheckinForm"><label>Nome completo<input id="tName" required maxlength="120" autocomplete="name" placeholder="Informe seu nome completo" value="'+esc(techActor)+'" '+(token?'readonly':'')+'></label><label>Loja'+checkinStores(linked)+'</label>'+
+   '<p style="margin:0 0 12px;color:var(--muted)">Confira os equipamentos abaixo e escaneie o <b>Ponto de validação técnica</b> de <b>'+esc(activeStore)+'</b> para iniciar o expediente.</p>'+
+   '<form id="tCheckinForm"><div class="t-row"><label>Técnico<input readonly value="'+esc(techActor)+'"></label><label>Loja<input readonly value="'+esc(activeStore)+'"></label></div>'+
    '<div class="t-row"><label>Horário de chegada<input readonly value="'+fmtHm(now)+'"></label><label>Previsão de saída<input id="tEnd" type="time" required value="'+esc(x?.end||'22:00')+'"></label></div>'+
    '<small style="display:block;font-weight:700;color:var(--ink);margin-bottom:6px">Health Check de abertura (30s)</small><div class="hc-grid">'+
    healthItems.map(([k,lb])=>'<button type="button" id="hc_'+k+'" class="hc-btn'+(techHealth[k]?'':' bad')+'">'+esc(lb)+'<span>'+(techHealth[k]?'✓ OK':'✕ Falha')+'</span></button>').join('')+
    '</div><div class="t-sub"><button type="button" id="tGpsBtn">Capturar GPS (opcional)</button><span id="tGpsStatus" style="font-size:12px;color:var(--muted)">'+(techGps?'GPS pronto: '+esc(techGps):'Apenas no momento do check-in')+'</span></div>'+
    '<label>Observação inicial (opcional)<input id="tObs" maxlength="200" placeholder="Ex.: Chegada no backstage / entrega de crachá"></label>'+
-   '<button class="dark t-btn">Escanear QR da Loja e Fazer Check-in</button></form></section>';
+   '<button class="dark t-btn">Escanear QR da Loja e Iniciar Expediente</button></form></section>';
  }else if(x.s===3){
   const calls=x.chamados||[];
   html+='<div class="t-kpis"><div class="t-kpi"><small>Entrada</small><b>'+fmtHm(Date.parse(x.entrada))+'</b></div><div class="t-kpi"><small>Saída</small><b>'+(x.saida?fmtHm(Date.parse(x.saida)):'—')+'</b></div><div class="t-kpi ok"><small>Checkpoints QR</small><b>'+done.length+'</b></div><div class="t-kpi"><small>Chamados</small><b>'+calls.length+'</b></div></div>'+
@@ -359,7 +363,7 @@ function draw(){
  if($('tAlertBtn'))$('tAlertBtn').onclick=()=>{alertsEnabled=true;C.playTone(880,100);if(typeof Notification!=='undefined'&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});draw()};
  healthItems.forEach(([k,lb])=>{if($('hc_'+k))$('hc_'+k).onclick=()=>{techHealth[k]=!techHealth[k];$('hc_'+k).className='hc-btn'+(techHealth[k]?'':' bad');$('hc_'+k).innerHTML=esc(lb)+'<span>'+(techHealth[k]?'✓ OK':'✕ Falha')+'</span>'}});
  if($('tGpsBtn'))$('tGpsBtn').onclick=grabGps;
- if($('tCheckinForm'))$('tCheckinForm').onsubmit=e=>{e.preventDefault();techActor=$('tName').value.trim().replace(/\s+/g,' ');if(techActor.split(' ').length<2)return alert('Informe o nome completo.');sessionStorage.natalNome=techActor;const loja=$('tStore').value.trim(),end=$('tEnd').value;if(!loja||!end)return alert('Informe a loja e a saída prevista.');openQrScanner({title:'Validar QR Code · Check-in',store:loja,shiftIdx:idx,onValid:q=>techCheckin(idx,q.payload,q.snap)})};
+ if($('tCheckinForm'))$('tCheckinForm').onsubmit=e=>{e.preventDefault();const loja=x?.loja||techStore,end=$('tEnd').value;if(!loja||!end)return alert('Informe a previsão de saída.');openQrScanner({title:'Validar QR Code · Check-in',store:loja,shiftIdx:idx,onValid:q=>techCheckin(idx,q.payload,q.snap)})};
  if($('btnCpQr'))$('btnCpQr').onclick=()=>openQrScanner({title:'Checkpoint Randômico · Ponto de validação técnica',store:x.loja,shiftIdx:idx,onValid:q=>confirmCheckpoint(idx,q.payload,q.snap)});
  if($('btnStartBreak'))$('btnStartBreak').onclick=()=>startBreak(idx);
  if($('btnEndBreak'))$('btnEndBreak').onclick=()=>endBreak(idx);

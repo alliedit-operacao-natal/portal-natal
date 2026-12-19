@@ -84,6 +84,6 @@ setInterval(async()=>{
  try{
   const fresh=await Cloud.refresh()
   if(fresh&&!box.open){data=fresh;draw()}
- }catch(e){document.querySelector('.app').hidden=true;document.getElementById('syncState').textContent='Acesso indisponível. '+e.message}
+ }catch(e){sessionStorage.removeItem('natal.cliente.v1');document.querySelector('.app').hidden=true;document.getElementById('syncState').textContent='Sessão encerrada. '+e.message;location.reload()}
 },15000)
 });

@@ -159,6 +159,11 @@ function loadShifts(){
  return list;
 }
 function directory(){if(global.Cloud)return global.Cloud.directory();return readJson(global.localStorage,'equipe',[]).map(t=>({...t,store:storeLabel(t.store)}))}
+function techLogin(name,store){
+ const first=norm(String(name||'').trim().split(/\s+/)[0]).replace(/[^a-z0-9]/g,'');
+ const code=String(storeLabel(store)||store||'').trim().slice(0,4);
+ return first&&/^\d{4}$/.test(code)?first+'.'+code:'';
+}
 function allStores(data){return [...new Set([...baseStores,...(data||[]).map(v=>v.loja),...directory().map(v=>v.store)])].filter(Boolean).sort()}
 function matchesStore(store){return directory().filter(t=>norm(t.store)===norm(storeLabel(store)))}
 
@@ -436,7 +441,7 @@ function techMail(x,activity,issue){
 global.SephoraCore={
  $,esc,digits,norm,phoneFmt,cpfFmt,fmtHm,today,key,
  states,types,techCats,healthItems,baseStores,storeLabel,
- loadShifts,directory,allStores,matchesStore,
+ loadShifts,directory,techLogin,allStores,matchesStore,
  qrSvg,qrSlug,qrRegistry,storeQrPayload,rotateStoreQr,verifyStoreQr,
  times,makeRandomSlots,shiftDiag,shiftHours,collectAlerts,
  techPhone,waMessage,waUrl,contactBtns,buildDailyCsv,downloadCsv,

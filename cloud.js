@@ -1,11 +1,14 @@
 (function(){
 'use strict'
 const url='https://kkhzmywtuluacnrtkxue.supabase.co',apikey='sb_publishable_dcVZwrkuBK6z6korPB3BSQ_BgFtE4rl'
-const sessionKey='natal.auth.v1', C=SephoraCore
+const sessionKey='natal.auth.v1',clientKey='natal.cliente.v1',techKey='natal.tecnico.v1',C=SephoraCore
+const uuidRe=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 let reportData=null
-let auth,role,staff=[],qr={},shifts=[],access=null,chain=Promise.resolve(),busy=0,failed=false
-const read=()=>JSON.parse(localStorage.getItem(sessionKey)||'null')
-const session=()=>auth?{email:auth.user.email,name:'Coordenação'}:role==='cliente'?{email:'Leitura',name:'Sephora'}:null
+let auth,clientAuth=null,clientLinkInfo=null,role,staff=[],qr={},shifts=[],access=null,chain=Promise.resolve(),busy=0,failed=false
+const read=()=>{try{return JSON.parse(localStorage.getItem(sessionKey)||'null')}catch{return null}}
+const readSession=k=>{try{return JSON.parse(sessionStorage.getItem(k)||'null')}catch{return null}}
+const writeSession=(k,v)=>{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v))}
+const session=()=>auth?{email:auth.user.email,name:'Coordenação'}:role==='cliente'&&clientAuth?{email:clientAuth.usuario,name:'Cliente Sephora'}:role==='tecnico'&&access?{email:access.usuario,name:access.nome,loja:access.loja,id:access.id}:null
 async function request(path,body,bearer){
  const response=await fetch(url+path,{method:'POST',headers:{apikey,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body)})
  const result=await response.json()
@@ -23,7 +26,7 @@ async function rpc(fn,args){
 }
 const admin=(acao,pacote={})=>rpc('admin',{acao,pacote})
 function hydrate(res){
- staff=res.rows; shifts=res.visitas
+ staff=res.rows; shifts=res.visitas; clientLinkInfo=res.clienteLink||null
  C.baseStores.splice(0,C.baseStores.length,...res.stores)
  qr=Object.fromEntries(res.qr.map(q=>[C.norm(q.store),q]))
 }
@@ -32,8 +35,31 @@ function status(text,bad=false){
  el.textContent=text;el.style.color=bad?'#b00020':'#225f48'
 }
 function logout(){
+ if(role==='cliente'&&clientAuth){
+  rpc('sair',{perfil:'cliente',sessao:clientAuth.sessao}).catch(()=>{})
+  writeSession(clientKey,null)
+  location.replace(location.pathname+location.hash)
+  return
+ }
+ if(role==='tecnico'&&access){
+  rpc('sair',{perfil:'tecnico',sessao:access.chave}).catch(()=>{})
+  writeSession(techKey,null)
+  sessionStorage.removeItem('natalNome')
+  location.replace(location.pathname)
+  return
+ }
  if(auth){request('/auth/v1/logout',{},auth.access_token).catch(()=>{});localStorage.removeItem(sessionKey)}
  location.replace(location.pathname)
+}
+function randomPassword(len=10){
+ const alphabet='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+ const bytes=crypto.getRandomValues(new Uint8Array(len))
+ return Array.from(bytes,b=>alphabet[b%alphabet.length]).join('')
+}
+function extractUuid(raw){
+ const v=String(raw||'').trim()
+ const candidate=v.includes('#')?v.split('#').pop().trim():v
+ return uuidRe.test(candidate)?candidate:''
 }
 async function staffData(record){
  if(record)hydrate(await admin('tecnico',{...record,lojaId:record.store.slice(0,4)}))
@@ -43,6 +69,109 @@ function action(label,fn){
  const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){status(e.message,true)}finally{b.disabled=false}}
  document.getElementById('cloudBar').append(b)
 }
+function openClientLinkDialog(){
+ let dlg=document.getElementById('box')
+ if(!dlg){dlg=document.createElement('dialog');dlg.id='box';document.body.append(dlg)}
+ dlg.className=''
+ const activeInfo=clientLinkInfo
+  ?'<p style="font-size:12.5px;color:var(--muted);margin:0 0 12px">Link ativo atual: <b>'+C.esc(clientLinkInfo.usuario)+'</b> (válido até '+C.esc(new Date(clientLinkInfo.validade).toLocaleString('pt-BR'))+'). Gerar um novo invalida imediatamente o anterior.</p>'
+  :'<p style="font-size:12.5px;color:var(--muted);margin:0 0 12px">O link expira em 7 dias e exige usuário e senha para abrir os dados.</p>'
+ dlg.innerHTML='<button type="button" style="float:right" data-close-dialog>Fechar</button><h2>Gerar link protegido do Cliente</h2>'+activeInfo+
+  '<form id="clientLinkGen" autocomplete="off">'+
+  '<label>Usuário ou e-mail autorizado<input id="lnkUser" required minlength="3" maxlength="120" placeholder="Ex.: sephora.natal ou gestao@sephora.com.br" value="'+C.esc(clientLinkInfo?.usuario||'')+'"></label>'+
+  '<label>Senha de acesso (mín. 8 caracteres)<div style="display:flex;gap:8px;align-items:center"><input id="lnkPass" type="text" required minlength="8" maxlength="128" style="flex:1;margin:5px 0 0" value="'+C.esc(randomPassword(10))+'"><button type="button" id="lnkRand" style="margin:5px 0 0;white-space:nowrap">Gerar outra senha</button></div></label>'+
+  '<p id="errorMsg" role="alert"></p>'+
+  '<div class="t-sub" style="margin:12px 0 0"><button type="submit" class="dark">Gerar link com login</button></div>'+
+  '</form>'
+ dlg.showModal()
+ dlg.querySelector('#lnkRand').onclick=()=>{dlg.querySelector('#lnkPass').value=randomPassword(10)}
+ dlg.querySelector('#clientLinkGen').onsubmit=async e=>{
+  e.preventDefault()
+  const btn=e.target.querySelector('button[type="submit"]')
+  const err=dlg.querySelector('#errorMsg')
+  const usuario=dlg.querySelector('#lnkUser').value.trim().toLowerCase()
+  const senha=dlg.querySelector('#lnkPass').value
+  err.textContent=''
+  if(usuario.length<3){err.textContent='Informe um usuário ou e-mail com pelo menos 3 caracteres.';return}
+  if(senha.length<8){err.textContent='A senha precisa ter pelo menos 8 caracteres.';return}
+  btn.disabled=true
+  try{
+   const res=await admin('link',{usuario,senha})
+   clientLinkInfo=res
+   const link=new URL('cliente.html#'+res.id,location.href).href
+   const fullText='Portal do Cliente Sephora (Operação Natal)\nLink: '+link+'\nUsuário: '+usuario+'\nSenha: '+senha+'\nValidade: '+new Date(res.validade).toLocaleString('pt-BR')
+   dlg.innerHTML='<button type="button" style="float:right" data-close-dialog>Fechar</button><h2>Link protegido criado</h2>'+
+    '<p style="font-size:13px;color:var(--green);font-weight:700;margin:0 0 10px">✓ Compartilhe o link e as credenciais apenas com o público autorizado.</p>'+
+    '<label>Link de leitura<input id="outLink" readonly value="'+C.esc(link)+'"></label>'+
+    '<label>Usuário<input id="outUser" readonly value="'+C.esc(usuario)+'"></label>'+
+    '<label>Senha (exibida somente agora)<input id="outPass" readonly value="'+C.esc(senha)+'"></label>'+
+    '<p id="copyState" style="font-size:12.5px;color:var(--muted);margin:0 0 8px"></p>'+
+    '<div class="t-sub" style="margin:0"><button type="button" class="dark" id="copyAll">Copiar acesso completo</button><button type="button" id="copyOnlyLink">Copiar apenas o link</button></div>'
+   const copyMsg=dlg.querySelector('#copyState')
+   dlg.querySelector('#copyAll').onclick=async()=>{try{await navigator.clipboard.writeText(fullText);copyMsg.textContent='Acesso completo copiado.'}catch{copyMsg.textContent='Não foi possível copiar automaticamente. Selecione os campos acima.'}}
+   dlg.querySelector('#copyOnlyLink').onclick=async()=>{try{await navigator.clipboard.writeText(link);copyMsg.textContent='Link copiado.'}catch{copyMsg.textContent='Não foi possível copiar automaticamente. Selecione o campo do link.'}}
+   status('Link do cliente atualizado ('+usuario+')')
+  }catch(ex){err.textContent=ex.message;btn.disabled=false}
+ }
+}
+function clientLogin(render,message){
+ const panel=document.querySelector('.app')
+ panel.hidden=true
+ const hashKey=extractUuid(location.hash.slice(1))
+ status(message||'Acesso restrito · Portal do Cliente',!!message)
+ const prev=document.querySelector('.auth-shell');if(prev)prev.remove()
+ document.body.insertAdjacentHTML('beforeend',`<main class="auth-shell"><form class="auth-card" id="clientLogin" autocomplete="off"><div class="auth-kicker">SEPHORA · PORTAL DO CLIENTE</div><h1>Acesso ao link de leitura</h1><p class="auth-sub">${hashKey?'Link identificado. Informe o usuário e a senha enviados pela Coordenação.':'Cole o link recebido e informe seu usuário e senha.'}</p>${hashKey?'':'<label>Link ou código de leitura<input type="text" id="clientLinkInput" required placeholder="Cole o link enviado pela Coordenação"></label>'}<label>Usuário ou e-mail autorizado<input type="text" id="clientUser" required autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="Ex.: sephora.natal"></label><label>Senha do link<input type="password" id="clientPass" required autocomplete="current-password" placeholder="Digite a senha do link"></label><button class="dark auth-btn" type="submit">Entrar no portal</button><p class="auth-err" role="alert" id="clientErr"></p><div class="auth-foot">Credenciais individuais emitidas pela Coordenação Allied IT com validade de 7 dias.</div></form></main>`)
+ const form=document.getElementById('clientLogin')
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const btn=form.querySelector('button[type="submit"]'),msg=document.getElementById('clientErr')
+  const chave=hashKey||extractUuid(form.querySelector('#clientLinkInput')?.value)
+  msg.textContent=''
+  if(!chave){msg.textContent='Confira o link ou código enviado pela Coordenação.';return}
+  btn.disabled=true
+  try{
+   const res=await rpc('cliente_entrar',{chave,usuario_in:form.querySelector('#clientUser').value.trim(),senha_in:form.querySelector('#clientPass').value})
+   if(!res||!res.ok){msg.textContent=res?.erro||'Não foi possível validar o acesso.';return}
+   clientAuth={chave,sessao:res.sessao,usuario:res.usuario}
+   writeSession(clientKey,clientAuth)
+   shifts=res.visitas||[]
+   if(location.hash!=='#'+chave)location.hash='#'+chave
+   form.closest('.auth-shell')?.remove()
+   action('Sair',logout)
+   panel.hidden=false
+   status('Somente leitura · Sessão autenticada')
+   render()
+  }catch(err){msg.textContent=err.message}
+  finally{btn.disabled=false}
+ }
+}
+function techLoginScreen(render,message){
+ const panel=document.querySelector('.app')
+ panel.hidden=true
+ status(message||'Acesso do Técnico · Loja',!!message)
+ const prev=document.querySelector('.auth-shell');if(prev)prev.remove()
+ document.body.insertAdjacentHTML('beforeend',`<main class="auth-shell"><form class="auth-card" id="techLoginForm" autocomplete="off"><div class="auth-kicker">SEPHORA · ATENDIMENTO EM LOJA</div><h1>Acesso do Técnico</h1><p class="auth-sub">Informe seu primeiro nome, ponto e o número da loja (ex.: marina.2303).</p><label>Usuário<input type="text" id="techLoginUser" required autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="nome.loja (ex.: marina.2303)"></label><label>Senha<input type="password" id="techLoginPass" required autocomplete="current-password" placeholder="Senha da operação"></label><button class="dark auth-btn" type="submit">Entrar</button><p class="auth-err" role="alert" id="techLoginErr"></p><div class="auth-foot">Seu nome e sua loja serão identificados automaticamente após o login.</div></form></main>`)
+ const form=document.getElementById('techLoginForm')
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const btn=form.querySelector('button[type="submit"]'),msg=document.getElementById('techLoginErr')
+  msg.textContent=''
+  btn.disabled=true
+  try{
+   const res=await rpc('tecnico_entrar',{usuario_in:form.querySelector('#techLoginUser').value.trim().toLowerCase(),senha_in:form.querySelector('#techLoginPass').value})
+   if(!res||!res.ok){msg.textContent=res?.erro||'Não foi possível entrar.';return}
+   access={...res,leitura:null}
+   writeSession(techKey,{chave:res.chave})
+   shifts=res.turno?[res.turno]:[]
+   form.closest('.auth-shell')?.remove()
+   action('Sair',logout)
+   panel.hidden=false
+   status('Conectado · '+res.usuario)
+   render()
+  }catch(err){msg.textContent=err.message}
+  finally{btn.disabled=false}
+ }
+}
 async function start(profile,render){
  role=profile
  const panel=document.querySelector('.app')
@@ -50,10 +179,45 @@ async function start(profile,render){
  document.body.insertAdjacentHTML('afterbegin','<div id="cloudBar" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;padding:10px;background:white;font-size:13px"><strong id="syncState" role="status">Conectando ao Supabase…</strong></div>')
  try{
  if(role==='cliente'){
-  const chave=location.hash.slice(1)
-  if(!/^[0-9a-f-]{36}$/i.test(chave))throw Error('Abra o link de leitura emitido pela Coordenação.')
-  shifts=await rpc('cliente',{chave})
- }else if(role!=='tecnico'){
+  const hashKey=extractUuid(location.hash.slice(1))
+  const saved=readSession(clientKey)
+  if(saved?.chave&&saved?.sessao&&(!hashKey||saved.chave.toLowerCase()===hashKey.toLowerCase())){
+   try{
+    shifts=await rpc('cliente',{chave:saved.chave,sessao:saved.sessao})
+    clientAuth=saved
+    if(!hashKey)location.hash='#'+saved.chave
+    action('Sair',logout)
+    panel.hidden=false
+    status('Somente leitura · Sessão autenticada')
+    render()
+    return
+   }catch(e){
+    writeSession(clientKey,null)
+    clientAuth=null
+    return clientLogin(render,e.message)
+   }
+  }
+  return clientLogin(render)
+ }else if(role==='tecnico'){
+  const saved=readSession(techKey)
+  if(saved?.chave){
+   try{
+    const s=await rpc('tecnico_sessao',{chave:saved.chave})
+    access={...s,leitura:null}
+    shifts=s.turno?[s.turno]:[]
+    action('Sair',logout)
+    panel.hidden=false
+    status('Conectado · '+s.usuario)
+    render()
+    return
+   }catch{
+    writeSession(techKey,null)
+    access=null
+    return techLoginScreen(render,'Sessão expirada. Entre novamente.')
+   }
+  }
+  return techLoginScreen(render)
+ }else{
   auth=read()
   if(!auth)return login()
   try{
@@ -63,16 +227,13 @@ async function start(profile,render){
   if(role==='dashboard')action('Voltar à Coordenação',()=>location.href='coordenacao.html')
   action('Sair',logout)
   if(role==='coordenacao'){
-   action('Gerar link do cliente',async()=>{
-    if(!confirm('Gerar link de leitura por sete dias e invalidar o anterior?'))return
-    const {id}=await admin('link');prompt('Copie o link de leitura',new URL('cliente.html#'+id,location.href).href)
-   })
-   action('Revogar link',async()=>{if(confirm('Invalidar o link do cliente?')){await admin('revogar');status('Link revogado')}})
+   action('Gerar link do cliente',async()=>openClientLinkDialog())
+   action('Revogar link',async()=>{if(confirm('Invalidar o link do cliente e encerrar as sessões ativas?')){await admin('revogar');clientLinkInfo=null;status('Link revogado')}})
   }
   window.addEventListener('storage',e=>{if(e.key===sessionKey&&!e.newValue)location.reload()})
  }
  panel.hidden=false
- status(role==='tecnico'?'Check-in com nome, loja e QR':role==='cliente'?'Somente leitura':'Supabase conectado')
+ status('Supabase conectado')
  render()
  }catch(e){panel.hidden=true;status(e.message,true);action('Tentar novamente',()=>location.reload())}
 }
@@ -107,9 +268,18 @@ function save(data,before){
 }
 window.addEventListener('beforeunload',e=>{if(busy||failed){e.preventDefault();e.returnValue=true}})
 window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,load:()=>shifts,
- async check(nome,loja,leitura){const r=await rpc('ponto',{nome_in:nome,codigo:loja.slice(0,4),leitura});access={...r,leitura};return r},
+ techProfile:()=>access?{id:access.id,usuario:access.usuario,nome:access.nome,loja:access.loja}:null,
+ clientLink:()=>clientLinkInfo,
+ async check(nome,loja,leitura){
+  if(!access?.chave)throw Error('Sessão do técnico não encontrada. Entre novamente.')
+  const code=String(leitura??nome??'').trim().toUpperCase()
+  const r=await rpc('ponto',{chave:access.chave,leitura:code})
+  access={...access,...r,leitura:code}
+  return r
+ },
  async refresh(){if(busy||failed)return null
- const res=role==='cliente'?await rpc('cliente',{chave:location.hash.slice(1)}):await admin('ler')
+ if(role==='cliente'&&!clientAuth)return null
+ const res=role==='cliente'?await rpc('cliente',{chave:clientAuth.chave,sessao:clientAuth.sessao}):await admin('ler')
  if(busy||failed)return null
  if(role==='cliente')shifts=res;else hydrate(res)
  return shifts},
