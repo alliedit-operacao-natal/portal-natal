@@ -34,12 +34,18 @@ async function loadQr(codigo){
    '<span class="qr-code-tag">VERIFICADOR: '+esc(info.secret)+'</span>'+
    '<p class="qp-hint">Exibir ao técnico no check-in e nos checkpoints durante o atendimento presencial.<br>Atualizado em '+esc(new Date().toLocaleTimeString('pt-BR'))+'.</p>'+
    '<div class="qr-actions no-print">'+
+    '<button type="button" id="enlargeQr" aria-pressed="false">Ampliar QR</button>'+
     '<button type="button" class="dark" data-print>🖨 Imprimir cartaz</button>'+
     '<button type="button" id="btnRefreshQr">🔄 Atualizar QR</button>'+
     '<button type="button" id="btnCopyStoreLink">🔗 Copiar link desta loja</button>'+
    '</div>'+
    '<p id="copyNote" class="no-print" style="margin:10px 0 0;font-size:12px;color:var(--green)"></p>'+
   '</div>';
+  $('enlargeQr').onclick=()=>{
+   const active=qrBox.querySelector('.qr-poster-lg').classList.toggle('expanded');
+   $('enlargeQr').textContent=active?'Voltar':'Ampliar QR';
+   $('enlargeQr').setAttribute('aria-pressed',String(active));
+  };
   $('btnRefreshQr').onclick=()=>loadQr(info.codigo);
   $('btnCopyStoreLink').onclick=async()=>{
    try{await navigator.clipboard.writeText(directUrl);$('copyNote').textContent='Link direto da loja copiado!'}
@@ -49,6 +55,7 @@ async function loadQr(codigo){
   qrBox.innerHTML='<section class="t-card qr-empty" style="color:var(--red)">Não foi possível carregar o QR Code: '+esc(e.message)+'</section>';
  }
 }
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&qrBox.querySelector('.expanded'))$('enlargeQr').click()});
 async function init(){
  try{
   const res=await Cloud.storeQr();

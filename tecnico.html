@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta name="app-version" content="8ea5175f3314">
+<meta name="app-version" content="990230a5a945">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://kkhzmywtuluacnrtkxue.supabase.co; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta charset="utf-8">
@@ -127,6 +127,25 @@ footer .credit-line{display:flex;align-items:center;justify-content:center;gap:1
 }
 </style>
 <style>#techView .t-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}</style>
+<style>
+dialog.reader:not([open]){display:none}
+dialog.reader{position:fixed;inset:0;margin:auto;z-index:1000;max-height:94vh;padding:18px;overscroll-behavior:contain}
+.reader h2{margin:4px 68px 6px 0;font-size:17px}
+.reader .qr-store{font-weight:600;margin:0 0 10px;color:var(--muted)}
+.reader .qr-cam{width:100%;height:44vh;width:min(100%,52vh);height:min(76vw,52vh,420px);max-width:420px;margin:12px auto;background:#102f46}
+.reader .qr-frame{width:74%;height:74%;border:3px solid white;box-shadow:0 0 0 999px #001b3670}
+.reader video{position:absolute;inset:0}
+#qrTools{display:flex;gap:8px;justify-content:center}
+.reader button{min-height:42px}
+#qrTools button[aria-pressed=true]{background:#ddf4ff;color:#004579}
+#qrCamState,#qrForm p{color:var(--muted);font-size:13px;margin:10px 0}
+#qrError{color:#a73216;font-size:13px}
+#qrError:empty,#qrCamState:empty{display:none}
+#qrManual,#qrForm button{width:100%;margin:4px 0}
+#qrForm input{width:100%;font-size:17px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}
+#qrForm label{margin-top:18px}
+@media(max-height:540px){.reader .qr-cam{width:39vh;height:39vh}.reader h2{margin-top:0}}
+</style>
 </head>
 <body>
 
@@ -147,6 +166,6 @@ footer .credit-line{display:flex;align-items:center;justify-content:center;gap:1
 <script src="jsqr.min.js?v=32214c74ee92"></script>
 <script src="core.js?v=6cfae40cd03b"></script>
 <script src="cloud.js?v=2e9495fd8cd8"></script>
-<script src="tecnico.page.js?v=b35464bfc083"></script>
+<script src="tecnico.page.js?v=477fc134c030"></script>
 </body>
 </html>

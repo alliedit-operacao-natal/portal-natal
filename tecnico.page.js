@@ -9,7 +9,7 @@ if(isTest){$('modeChip').textContent='LINK TESTE ATIVO';$('modeChip').className=
 
 let data=C.loadShifts(),snapshot=JSON.stringify(data);
 const profile=Cloud.techProfile()||{};
-let techActor=profile.nome||'',newShiftMode=false,techGps='',alertsEnabled=false,pendingPhoto=null,qrStream=null,qrScanTimer=null;
+let techActor=profile.nome||'',newShiftMode=false,techGps='',alertsEnabled=false,pendingPhoto=null;
 const techStore=profile.loja||'';
 const previewMode=profile.usuario==='teste.000';
 let techHealth={pdv:true,mobile:true,pinpad:true,wifi:true};
@@ -84,83 +84,185 @@ function currentShift(){
  if(sched>=0)return sched;
  return data.findIndex(x=>mine(x)&&x.date===today()&&x.entrada&&x.s===3);
 }
+let currentReader=null;
 function stopQrScanner(){
- if(qrScanTimer){clearInterval(qrScanTimer);qrScanTimer=null}
- if(qrStream){try{qrStream.getTracks().forEach(t=>t.stop())}catch{};qrStream=null}
+ const r=currentReader;
+ if(!r)return;
+ currentReader=null;
+ clearTimeout(r.waitCamera);clearTimeout(r.timer);clearTimeout(r.guide);clearTimeout(r.wait);
+ r.stream?.getTracks().forEach(t=>t.stop());
+ r.video.srcObject=null;
+}
+function qrFrame(video,canvas,ctx,mode){
+ const vw=video.videoWidth,vh=video.videoHeight;
+ const side=Math.min(vw,vh);
+ const w=mode===0?vw:Math.round(side*(mode===1?1:0.76)),h=mode===0?vh:w;
+ const scale=Math.min(1,(mode===0?620:520)/Math.max(w,h));
+ const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
+ if(canvas.width!==width)canvas.width=width;
+ if(canvas.height!==height)canvas.height=height;
+ ctx.drawImage(video,(vw-w)/2,(vh-h)/2,w,h,0,0,width,height);
+ const pixels=ctx.getImageData(0,0,width,height).data;
+ if(mode===2){
+  let sum=0;
+  for(let i=0;i<pixels.length;i+=32)sum+=pixels[i+1];
+  const avg=sum/Math.ceil(pixels.length/32);
+  for(let i=0;i<pixels.length;i+=4){
+   const grey=(pixels[i]+2*pixels[i+1]+pixels[i+2])/4;
+   pixels[i]=pixels[i+1]=pixels[i+2]=(grey-avg)*1.65+128;
+  }
+ }
+ return window.jsQR(pixels,width,height,{inversionAttempts:mode===2?'attemptBoth':'dontInvert'})?.data;
 }
 function openQrScanner({title,store,shiftIdx,onValid}){
  stopQrScanner();
- const info={store};
- box.className='';
- const testBlock=isTest
-  ?'<div class="qr-test"><small>Link Teste · simulação sem câmera física</small><div class="t-sub" style="margin:0"><button type="button" id="qrSimOk" class="dark">✓ [Teste] Simular QR válido ('+esc(info.store)+')</button><button type="button" id="qrSimBad">✕ [Teste] Simular QR de outra loja</button></div></div>'
-  :'<p style="font-size:12px;color:var(--muted);margin-top:8px">Modo operação real: utilize apenas a câmera ao vivo apontada para o Ponto de validação técnica da loja.</p>';
- box.innerHTML=closeBtn+'<h2>'+esc(title)+'</h2><p style="margin:0 0 8px">Loja esperada: <b>'+esc(info.store)+'</b>. Aponte a câmera ao vivo para o Ponto de validação técnica da loja (não aceita foto da galeria).</p>'+
-  '<div class="qr-cam"><video id="qrVideo" autoplay playsinline muted></video><div class="qr-frame"></div></div><canvas id="qrSnap" hidden></canvas>'+
-  '<p id="qrCamState" style="font-size:12px;color:var(--muted);margin:4px 0">Iniciando câmera ao vivo…</p><p id="qrError" role="alert"></p>'+testBlock;
- box.onclose=stopQrScanner;
- box.showModal();
- let checking=false;const handle=async(raw,isManual=false)=>{if(checking)return;checking=true;
-  if($('qrError'))$('qrError').textContent='';
-  let res,canonical=raw;
+ box.className='reader';
+ box.innerHTML=closeBtn+'<h2>'+esc(title)+'</h2><p class="qr-store">'+esc(store)+'</p>'+
+  '<div class="qr-cam" id="qrView"><video id="qrVideo" autoplay playsinline muted></video><div class="qr-frame"></div></div><canvas id="qrSnap" hidden></canvas>'+
+  '<div id="qrTools"><button type="button" id="qrTorch" aria-pressed="false" hidden>Lanterna</button><button type="button" id="qrZoom" aria-pressed="false" hidden>Ampliar</button></div>'+
+  '<p id="qrCamState" role="status">Abrindo a câmera…</p><p id="qrError" role="alert"></p>'+
+  '<button id="qrManual" type="button">Digitar código verificador</button>'+
+  '<form id="qrForm" hidden><label for="qrCode">Código verificador</label><p>Use o código exibido abaixo do QR da loja.</p>'+
+  '<input id="qrCode" type="text" maxlength="96" required autocomplete="off" autocapitalize="characters" spellcheck="false">'+
+  '<button class="dark" id="qrSubmit" type="submit">Validar código</button><button type="button" id="qrBack">Voltar à câmera</button></form>';
+ const video=$('qrVideo'),state=$('qrCamState'),manual=$('qrManual'),form=$('qrForm'),input=$('qrCode'),error=$('qrError');
+ const r=currentReader={video};
+ const live=()=>currentReader===r&&box.open;
+ const close=()=>{if(currentReader===r)stopQrScanner();if(box.open)box.close()};
+ box.onclose=()=>{if(currentReader===r&&!box.open)stopQrScanner()};
+ if(typeof box.showModal==='function')box.showModal();
+ else{
+  box.setAttribute('open','');box.open=true;
+  box.close=()=>{box.removeAttribute('open');box.open=false;stopQrScanner()};
+  box.querySelector('[data-close-dialog]').onclick=box.close;
+ }
+ let checking=false,typing=false,started=0,failed='',retryAfter=0;
+ const guide=()=>{
+  if(!live()||typing)return;
+  const elapsed=Date.now()-started;
+  if(!checking&&elapsed>=15000&&(!video.videoWidth||video.readyState<2))return showManual('A câmera não forneceu imagem.');
+  if(!checking)state.textContent=elapsed>=15000?'Se preferir, digite o código abaixo do QR. A câmera continua ativa.':elapsed>=10000?'Afaste o celular um pouco, evite reflexos e mantenha o QR inteiro na moldura.':elapsed>=5000?'Leitura assistida · mantenha o celular firme e centralize o QR.':'Enquadre o QR inteiro na moldura e mantenha o celular firme.';
+  if(elapsed>=15000)manual.classList.add('dark');
+  else r.guide=setTimeout(guide,1000);
+ };
+ const showManual=reason=>{
+  if(!live()||checking||typing)return;
+  typing=true;
+  clearTimeout(r.waitCamera);clearTimeout(r.timer);clearTimeout(r.guide);clearTimeout(r.wait);
+  r.stream?.getTracks().forEach(t=>t.stop());r.stream=null;video.srcObject=null;
+  $('qrView').hidden=$('qrTools').hidden=manual.hidden=true;
+  form.hidden=false;state.textContent=reason||'';error.textContent='';
+  if(!reason)input.focus();
+ };
+ manual.onclick=()=>showManual('');
+ $('qrBack').onclick=()=>{close();openQrScanner({title,store,shiftIdx,onValid})};
+ const handle=async(raw,isManual=false)=>{
+  raw=String(raw||'').trim().toUpperCase();
+  if(!live()||checking||typing!==isManual||!raw)return;
+  if(!isManual&&(!raw.startsWith('SEP|')||(raw===failed&&Date.now()<retryAfter)))return;
+  checking=true;
+  manual.disabled=$('qrSubmit').disabled=true;
+  error.textContent='';state.textContent='Validando a loja…';
+  let verified;
   try{
-   const verified=await Cloud.check(techActor,store,raw.trim().toUpperCase())
-   techActor=verified.nome
-   canonical=verified.payload||raw
-   if(shiftIdx<0&&verified.turno){
-    data=[verified.turno];snapshot=JSON.stringify(data)
-    if(verified.turno.entrada){stopQrScanner();box.close();draw();return}
+   verified=await Cloud.check(techActor,store,raw);
+  }catch(err){
+   if(!live())return;
+   failed=raw;retryAfter=Date.now()+10000;
+   error.textContent='Não foi possível validar. '+err.message;
+   state.textContent=isManual?'Confira o código e tente novamente.':'Confira o QR da loja ou digite o verificador.';
+   if(shiftIdx>=0&&data[shiftIdx]&&/QR Code inválido/i.test(err.message)){
+    const shift=data[shiftIdx];shift.fraudAlerts??=[];
+    shift.fraudAlerts.unshift({at:new Date().toISOString(),reason:err.message});
+    shift.log.unshift('Tentativa bloqueada (QR): '+err.message);persist();
    }
-   res={ok:true,store}
-  }catch(err){res={ok:false,reason:'Confira o cadastro, o nome completo, a loja e o QR. '+err.message}}
-  if(!res.ok){
-   $('qrError').textContent=res.reason;
-   markCheck('fraudBlock');
-   if(shiftIdx>=0&&data[shiftIdx]){
-    data[shiftIdx].fraudAlerts??=[];
-    data[shiftIdx].fraudAlerts.unshift({at:new Date().toISOString(),reason:res.reason,payload:String(raw).slice(0,40)});
-    data[shiftIdx].log.unshift('Tentativa bloqueada (QR): '+res.reason);
-    persist();
-   }
-   C.playTone(220,180);
-   setTimeout(()=>{checking=false},isManual?0:1200);
+   checking=false;manual.disabled=$('qrSubmit').disabled=false;
    return;
   }
-  markCheck('qrValid');
+  if(!live())return;
+  techActor=verified.nome;
+  if(shiftIdx<0&&verified.turno){
+   data=[verified.turno];snapshot=JSON.stringify(data);
+   if(verified.turno.entrada){close();draw();return}
+  }
   let snap='';
   try{
-   const v=$('qrVideo'),c=$('qrSnap');
-   if(v&&v.videoWidth&&c){c.width=160;c.height=Math.round(160*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);snap=c.toDataURL('image/jpeg',0.65)}
+   const c=$('qrSnap');
+   if(!isManual&&video.videoWidth&&c){c.width=160;c.height=Math.round(160*video.videoHeight/video.videoWidth);c.getContext('2d').drawImage(video,0,0,c.width,c.height);snap=c.toDataURL('image/jpeg',0.65)}
   }catch{}
-  stopQrScanner();box.close();onValid({payload:canonical,verifiedAt:new Date().toISOString(),store:res.store,snap});
+  close();
+  onValid({payload:verified.payload||raw,verifiedAt:new Date().toISOString(),store,snap});
  };
- const manual=document.createElement('button');manual.type='button';manual.textContent='Digitar código verificador';manual.onclick=()=>{const value=prompt('Digite o código VERIFICADOR exibido abaixo do QR da loja (ou cole a leitura completa do QR)');if(value)handle(value,true)};box.append(manual)
- if(isTest){
-  $('qrSimOk').onclick=()=>handle(C.storeQrPayload(info.store).payload,true);
-  $('qrSimBad').onclick=()=>handle('SEP|LOJAFRAUDE|999999',true);
+ form.onsubmit=e=>{e.preventDefault();if(input.value.trim())handle(input.value,true);else input.focus()};
+ async function controls(track){
+  if(!track?.getCapabilities||!track.applyConstraints)return;
+  const cap=track.getCapabilities();
+  const apply=opts=>track.applyConstraints({advanced:[opts]});
+  if(cap.focusMode?.includes('continuous'))try{await apply({focusMode:'continuous'})}catch{}
+  if(!live()||typing)return;
+  function control(id,key,on,off,label,reset){
+   const btn=$(id);btn.hidden=false;
+   btn.onclick=async()=>{
+    const active=btn.getAttribute('aria-pressed')!=='true';btn.disabled=true;
+    try{
+     await apply({[key]:active?on:off});
+     btn.setAttribute('aria-pressed',String(active));btn.textContent=active?reset:label;
+    }catch{btn.hidden=true}finally{btn.disabled=false}
+   };
+  }
+  if(cap.torch)control('qrTorch','torch',true,false,'Lanterna','Apagar lanterna');
+  const zoom=cap.zoom,base=track.getSettings?.().zoom||1;
+  if(zoom?.max>base)control('qrZoom','zoom',Math.min(zoom.max,base*1.7),base,'Ampliar','Reduzir');
  }
- if(!isTest&&navigator.mediaDevices?.getUserMedia){
-  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(stream=>{
-   qrStream=stream;const v=$('qrVideo');if(!v){stopQrScanner();return}
-   v.srcObject=stream;
-   let det=null;
-   if(typeof BarcodeDetector!=='undefined'){
-    try{det=new BarcodeDetector({formats:['qr_code']})}catch{det=null}
+ async function start(){
+  if(!navigator.mediaDevices?.getUserMedia)return showManual('Câmera não disponível neste navegador.');
+  const fallback='Sem acesso à câmera. Você pode validar pelo código da loja.';
+  const constraints=[{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},{facingMode:'environment'},true];
+  for(const videoOptions of constraints){
+   let stream;
+   try{stream=await navigator.mediaDevices.getUserMedia({video:videoOptions,audio:false})}
+   catch(e){
+    if(!live()||typing)return;
+    if(/NotAllowed|Security|PermissionDenied/.test(e.name))return showManual(fallback);
+    continue;
    }
-   if(det){
-    $('qrCamState').textContent='Câmera ativa · aponte para o QR Code da loja.';
-    qrScanTimer=setInterval(async()=>{if(!v.videoWidth||checking)return;try{const codes=await det.detect(v);if(codes.length)handle(codes[0].rawValue,false)}catch{}},350);
-   }else if(typeof window.jsQR==='function'){
-    $('qrCamState').textContent='Câmera ativa · aponte para o QR Code da loja.';
-    const sc=document.createElement('canvas'),sctx=sc.getContext('2d',{willReadFrequently:true});
-    qrScanTimer=setInterval(()=>{if(!v.videoWidth||checking||!sctx)return;try{const scale=Math.min(1,560/v.videoWidth),w=Math.max(1,Math.round(v.videoWidth*scale)),h=Math.max(1,Math.round(v.videoHeight*scale));sc.width=w;sc.height=h;sctx.drawImage(v,0,0,w,h);const img=sctx.getImageData(0,0,w,h);const code=window.jsQR(img.data,w,h,{inversionAttempts:'attemptBoth'});if(code&&code.data)handle(code.data,false)}catch{}},250);
-   }else{
-    $('qrCamState').textContent='Câmera ativa. Este navegador não possui leitor automático.'+(isTest?' Use os botões [Teste] abaixo.':' Use o botão abaixo para digitar o código verificador.');
-   }
-  }).catch(()=>{$('qrCamState').textContent='Câmera indisponível ou sem permissão.'+(isTest?' Use os botões [Teste] abaixo para homologar.':'')});
- }else{
-  $('qrCamState').textContent='Câmera não suportada neste ambiente.'+(isTest?' Use os botões [Teste] abaixo.':'');
+   if(!live()||typing){stream.getTracks().forEach(t=>t.stop());return}
+   r.stream=stream;break;
+  }
+  if(!r.stream)return showManual(fallback);
+  video.muted=true;video.srcObject=r.stream;
+  controls(r.stream.getVideoTracks()[0]).catch(()=>{});
+  video.play()?.catch(()=>{if(!video.videoWidth)showManual(fallback)});
+  let det=null,frame=0;
+  try{if(typeof BarcodeDetector!=='undefined')det=new BarcodeDetector({formats:['qr_code']})}catch{}
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const canDecode=ctx&&typeof window.jsQR==='function';
+  if(!det&&!canDecode)return showManual('Leitura automática indisponível.');
+  started=Date.now();guide();
+  const scan=async()=>{
+   if(!live()||typing)return;
+   const time=Date.now(),elapsed=time-started;
+   if(!checking&&!document.hidden&&video.videoWidth&&video.videoHeight&&video.readyState>=2){
+    let raw;
+    const assisted=elapsed>=5000;
+    if(det&&(!canDecode||!assisted||frame%3===0)){
+     try{
+      const hits=await Promise.race([det.detect(video),new Promise((_,reject)=>{r.wait=setTimeout(reject,1100)})]);
+      raw=hits.find(h=>h.rawValue?.toUpperCase().startsWith('SEP|'))?.rawValue;
+     }catch{det=null}
+     finally{clearTimeout(r.wait)}
+    }else if(canDecode){
+     try{raw=qrFrame(video,canvas,ctx,assisted?frame%3:0)}catch{}
+    }else return showManual('Leitura automática indisponível.');
+    frame++;
+    if(raw&&live()&&!typing)await handle(raw);
+   }else if(!checking&&elapsed>15000&&!video.videoWidth)return showManual(fallback);
+   if(live()&&!typing)r.timer=setTimeout(scan,Math.max(100,Math.min(500,Date.now()-time),320-(Date.now()-time)));
+  };
+  scan();
  }
+ r.waitCamera=setTimeout(()=>{if(!r.stream)showManual('Câmera indisponível. Use o verificador da loja.')},15000);
+ start().catch(()=>showManual('Use o código verificador da loja.'));
 }
 function runSelfDiag(){
  const res=[];
