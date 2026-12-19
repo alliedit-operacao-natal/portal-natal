@@ -70,7 +70,7 @@ function notifyCheckpoint(x,slot){
  x.notifiedSlots.push(slot);persist();
  C.playTone(880,140);setTimeout(()=>C.playTone(1174,180),170);
  try{if(navigator.vibrate)navigator.vibrate([250,120,250])}catch{}
- try{if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification('Sephora · Checkpoint Randômico',{body:'Valide o Ponto de validação técnica de '+x.loja+' em até 15 min.'})}catch{}
+ try{if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification('Engemon IT · Checkpoint Randômico',{body:'Valide o Ponto de validação técnica de '+x.loja+' em até 15 min.'})}catch{}
 }
 function currentShift(){
  if(token)return data.findIndex(x=>x.token===token);
