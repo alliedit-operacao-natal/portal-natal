@@ -46,9 +46,19 @@ footer{text-align:center;font-size:12px;padding-top:14px}
 .ttl .brand-ttl{font-size:19px}
 .t-card .ch h2{font-size:16px}
 }
-#techLoginForm{border-top:4px solid var(--sky);box-shadow:var(--shadow)}
-#techLoginForm .engemon{margin:0 auto 22px}
-#techLoginForm input{font-size:16px;background:#f8fcff}
+body:has(#techLoginForm) #cloudBar{display:none!important}
+.auth-shell:has(#techLoginForm){min-height:100vh;min-height:100svh;padding:24px 16px;background:#f4f8fb}
+#techLoginForm{width:min(400px,100%);padding:clamp(22px,6vw,36px);border:1px solid #e2ebf1;border-radius:20px;box-shadow:0 10px 36px #123d600a}
+#techLoginForm .engemon{margin:0 auto 16px;width:164px;height:37px;background-size:248px 65.6px;background-position:-32px -13px;mix-blend-mode:multiply}
+#techLoginForm h1{text-align:center;font:600 20px/1.3 var(--body);letter-spacing:-.45px;margin:0 0 26px;color:#143b57}
+#techLoginForm label{font:600 13px/1.45 var(--body);color:#244358;margin:0;display:block}
+#techLoginForm input{font:400 16px var(--body);height:46px;background:white;border:1px solid #cddce6;border-radius:10px;padding:0 13px;margin-top:6px}
+#techLoginForm input::placeholder{color:#667e90;font-size:14px}
+#loginHint{font-size:12px;color:#536e81;margin:6px 0 16px}
+#techLoginForm .auth-btn{margin:22px 0 0;font:600 15px var(--body);height:46px;border-radius:10px;box-shadow:none}
+#techLoginErr:empty{display:none}
+.partner-credit{text-align:center;margin-top:24px;padding-top:18px;border-top:1px solid #e6eef3;font:400 12px/1.65 var(--body);color:#536e81}
+.partner-credit strong,footer strong{color:#073b62;font-weight:700}
 .preview-note{background:#e1f4fe;color:#004579;border-left:4px solid var(--orange);border-radius:10px;padding:12px 16px}
 </style>
 </head>
@@ -65,11 +75,11 @@ footer{text-align:center;font-size:12px;padding-top:14px}
   <section id="flowPanel" class="t-card" hidden><strong>Fluxo 01 · Homologação</strong><p id="flowNote" role="status"></p><button type="button" id="flowConnect">Selecionar pasta Fluxo01_Homologacao</button></section>
   <section id="techView"></section>
 </main>
-<footer>Engemon IT · Operação Natal · Horário UTC−3 · Conectado ao Supabase.</footer>
+<footer>Engemon IT · Operação Natal · UTC−3<br>Em parceria com a <strong>Allied IT</strong>, responsável pela gestão do painel.</footer>
 </div>
 <dialog id="box"></dialog>
 <script src="core.js?v=9514a1744079"></script>
-<script src="cloud.js?v=5ee120dc462b"></script>
+<script src="cloud.js?v=123bbca6d71d"></script>
 <script src="tecnico.page.js?v=e0bc0c2d2e83"></script>
 </body>
 </html>
