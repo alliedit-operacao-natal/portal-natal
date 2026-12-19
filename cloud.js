@@ -42,7 +42,7 @@ function logout(){
   return
  }
  if(role==='tecnico'&&access){
-  rpc('sair',{perfil:'tecnico',sessao:access.chave}).catch(()=>{})
+  if(access.chave)rpc('sair',{perfil:'tecnico',sessao:access.chave}).catch(()=>{})
   writeSession(techKey,null)
   sessionStorage.removeItem('natalNome')
   location.replace(location.pathname)
@@ -150,7 +150,7 @@ function techLoginScreen(render,message){
  panel.hidden=true
  status(message||'Acesso do Técnico · Loja',!!message)
  const prev=document.querySelector('.auth-shell');if(prev)prev.remove()
- document.body.insertAdjacentHTML('beforeend',`<main class="auth-shell"><form class="auth-card" id="techLoginForm" autocomplete="off"><div class="auth-kicker">SEPHORA · ATENDIMENTO EM LOJA</div><h1>Acesso do Técnico</h1><p class="auth-sub">Informe seu primeiro nome, ponto e o número da loja (ex.: marina.2303).</p><label>Usuário<input type="text" id="techLoginUser" required autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="nome.loja (ex.: marina.2303)"></label><label>Senha<input type="password" id="techLoginPass" required autocomplete="current-password" placeholder="Senha da operação"></label><button class="dark auth-btn" type="submit">Entrar</button><p class="auth-err" role="alert" id="techLoginErr"></p><div class="auth-foot">Seu nome e sua loja serão identificados automaticamente após o login.</div></form></main>`)
+ document.body.insertAdjacentHTML('beforeend',`<main class="auth-shell"><form class="auth-card" id="techLoginForm" autocomplete="off"><div class="engemon" role="img" aria-label="Engemon IT"></div><h1>Acesso do Técnico</h1><p class="auth-sub">Informe seu primeiro nome, ponto e o número da loja (ex.: marina.2303).</p><label>Usuário<input type="text" id="techLoginUser" required autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="nome.loja (ex.: marina.2303)"></label><label>Senha<input type="password" id="techLoginPass" required autocomplete="current-password" placeholder="Senha da operação"></label><button class="dark auth-btn" type="submit">Entrar</button><p class="auth-err" role="alert" id="techLoginErr"></p><div class="auth-foot">Seu nome e sua loja serão identificados automaticamente após o login.</div></form></main>`)
  const form=document.getElementById('techLoginForm')
  form.onsubmit=async e=>{
   e.preventDefault()
@@ -158,10 +158,11 @@ function techLoginScreen(render,message){
   msg.textContent=''
   btn.disabled=true
   try{
-   const res=await rpc('tecnico_entrar',{usuario_in:form.querySelector('#techLoginUser').value.trim().toLowerCase(),senha_in:form.querySelector('#techLoginPass').value})
+   const usuario_in=form.querySelector('#techLoginUser').value.trim().toLowerCase()
+   const res=await rpc(usuario_in==='teste.000'?'tecnico_previa':'tecnico_entrar',{usuario_in,senha_in:form.querySelector('#techLoginPass').value})
    if(!res||!res.ok){msg.textContent=res?.erro||'Não foi possível entrar.';return}
    access={...res,leitura:null}
-   writeSession(techKey,{chave:res.chave})
+   writeSession(techKey,res.chave?{chave:res.chave}:null)
    shifts=res.turno?[res.turno]:[]
    form.closest('.auth-shell')?.remove()
    action('Sair',logout)
