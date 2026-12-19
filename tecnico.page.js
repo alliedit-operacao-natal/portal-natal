@@ -349,7 +349,7 @@ function draw(){
   html+='<section class="t-card"><div class="ch"><span class="mark"></span><h2>Check-in na loja</h2></div>'+
    '<p style="margin:0 0 12px;color:var(--muted)">Confira os equipamentos e escaneie o QR Code da loja para iniciar o expediente.</p>'+
    '<form id="tCheckinForm">'+
-   '<div class="t-row"><label>Horário de chegada<input readonly value="'+fmtHm(now)+'"></label><label>Previsão de saída<input id="tEnd" type="time" required value="'+esc(x?.end||'22:00')+'"></label></div>'+
+   '<div class="t-row"><label>Horário de chegada<input readonly value="'+fmtHm(now)+'"></label><label>Previsão de saída<input id="tEnd" type="time" required value="'+esc(x?.end||'23:00')+'"></label></div>'+
    '<small style="display:block;font-weight:700;color:var(--ink);margin-bottom:6px">Equipamentos · toque para indicar uma falha</small><div class="hc-grid">'+
    healthItems.map(([k,lb])=>'<button type="button" id="hc_'+k+'" class="hc-btn'+(techHealth[k]?'':' bad')+'">'+esc(lb)+'<span>'+(techHealth[k]?'✓ OK':'✕ Falha')+'</span></button>').join('')+
    '</div>'+

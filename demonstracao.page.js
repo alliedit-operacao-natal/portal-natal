@@ -308,7 +308,7 @@ function draw(){
   html+='<section class="t-card"><div class="ch"><span class="mark"></span><h2>Check-in na Loja</h2><span class="note">QR Code obrigatório</span></div>'+
    '<p style="margin:0 0 12px;color:var(--muted)">Ao chegar na loja, confira os equipamentos abaixo e escaneie o <b>Ponto de validação técnica</b> para abrir o expediente.</p>'+
    '<form id="tCheckinForm"><label>Nome completo<input id="tName" required maxlength="120" autocomplete="name" placeholder="Informe seu nome completo" value="'+esc(techActor)+'" '+(token?'readonly':'')+'></label><label>Loja'+checkinStores(linked)+'</label>'+
-   '<div class="t-row"><label>Horário de chegada<input readonly value="'+fmtHm(now)+'"></label><label>Previsão de saída<input id="tEnd" type="time" required value="'+esc(x?.end||'22:00')+'"></label></div>'+
+   '<div class="t-row"><label>Horário de chegada<input readonly value="'+fmtHm(now)+'"></label><label>Previsão de saída<input id="tEnd" type="time" required value="'+esc(x?.end||'23:00')+'"></label></div>'+
    '<small style="display:block;font-weight:700;color:var(--ink);margin-bottom:6px">Health Check de abertura (30s)</small><div class="hc-grid">'+
    healthItems.map(([k,lb])=>'<button type="button" id="hc_'+k+'" class="hc-btn'+(techHealth[k]?'':' bad')+'">'+esc(lb)+'<span>'+(techHealth[k]?'✓ OK':'✕ Falha')+'</span></button>').join('')+
    '</div><div class="t-sub"><button type="button" id="tGpsBtn">Capturar GPS (opcional)</button><span id="tGpsStatus" style="font-size:12px;color:var(--muted)">'+(techGps?'GPS pronto: '+esc(techGps):'Apenas no momento do check-in')+'</span></div>'+
