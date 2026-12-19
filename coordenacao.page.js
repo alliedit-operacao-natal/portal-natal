@@ -61,21 +61,48 @@ function openReport(){
  box.showModal();
  $('repCsvBtn').onclick=()=>{const fn=C.downloadCsv(C.buildDailyCsv(data,Date.now(),false),'fechamento-coordenacao');sdNotice='Exportado '+fn;draw()};
 }
+function sendManualCheckpoint(i,silent){
+ const x=data[i],now=Date.now();if(!x)return false;
+ const d=C.shiftDiag(x,now);
+ if(x.s!==2||!x.entrada){if(!silent)alert('O técnico ainda não realizou check-in.');return false}
+ if(d.due.length){if(!silent)alert('Já existe um checkpoint aguardando leitura.');return false}
+ if(d.onBreak){if(!silent)alert('Técnico em intervalo até '+fmtHm(x.pauseUntil)+'.');return false}
+ x.randomSlots??=[];x.manualSlots??=[];
+ x.randomSlots.push(now);x.manualSlots.push(now);x.randomSlots.sort((a,b)=>a-b);
+ x.log.unshift('Checkpoint enviado pela Coordenação · '+fmtHm(now));
+ C.queueEvent(x,'ocorrencia.registrada',key(),{texto:'Checkpoint QR solicitado pela Coordenação às '+fmtHm(now)});
+ C.replyDraft(data,x,x.outbox.at(-1));persist();
+ if(!silent){sdNotice='Checkpoint randômico enviado para '+x.tecnico+' ('+x.loja+') às '+fmtHm(now)+'.';draw();if(box.open)openDetail(i)}
+ return true;
+}
+function dispatchRandom(){
+ const now=Date.now(),elig=data.map((x,i)=>({x,i,d:C.shiftDiag(x,now)})).filter(o=>o.d.canSendCp);
+ if(!elig.length){sdNotice='Nenhum técnico em loja elegível no momento.';return draw()}
+ const p=elig[Math.floor(Math.random()*elig.length)];sendManualCheckpoint(p.i,true);
+ sdNotice='Checkpoint randômico sorteado e enviado para '+p.x.tecnico+' ('+p.x.loja+').';draw();
+}
+function dispatchAll(){
+ const now=Date.now();let sent=0;
+ data.forEach((x,i)=>{if(C.shiftDiag(x,now).canSendCp&&sendManualCheckpoint(i,true))sent++});
+ sdNotice=sent?'Checkpoint enviado para '+sent+' técnico(s) em loja.':'Nenhum técnico elegível agora.';draw();
+}
 function openDetail(i){
  const x=data[i],d=C.shiftDiag(x,Date.now());box.className='';
  box.innerHTML=closeBtn+'<h2>'+esc(x.loja)+' · '+esc(x.id)+'</h2><p>'+esc(x.tecnico)+' · '+esc(x.hora)+' – '+esc(x.end||'—')+' · <em class="'+d.pill+'">'+esc(d.label)+'</em><br>'+C.contactBtns(x,d,false)+'</p>'+
+  (x.s<3&&d.canSendCp?'<div class="sd-actions"><button type="button" class="btn-cp" id="detCp">⚡ Enviar checkpoint QR agora</button></div>':'')+
   (x.replacements?.length?'<p><b>Substituições:</b> '+x.replacements.map(s=>esc(s.de)+' → '+esc(s.para)+' ('+esc(s.motivo)+')').join(' · ')+'</p>':'')+
   (x.fraudAlerts?.length?'<p style="color:var(--red)"><b>Alertas QR bloqueados ('+x.fraudAlerts.length+'):</b> '+esc(x.fraudAlerts[0].reason)+'</p>':'')+
   (x.chamados?.length?'<h3>Chamados na loja ('+x.chamados.length+')</h3>'+x.chamados.map(c=>'<p><b>'+esc(c.id)+' · '+esc(c.hora)+' · '+esc(c.cat)+'</b><br>'+esc(c.desc)+'<br><small>'+esc(c.status)+'</small></p>').join(''):'')+
   '<h3>Histórico</h3>'+x.log.map(l=>'<p>'+esc(l)+'</p>').join('');
  box.showModal();
+ if($('detCp'))$('detCp').onclick=()=>sendManualCheckpoint(i,false);
 }
 function draw(){
  const sess=Cloud.session();
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
  $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===1&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
  $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(PAGES[+b.dataset.pg]==='Dashboard'){location.href='dashboard.html';return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
- $('sdCsv').hidden=page>2;$('sdRep').hidden=page>2;$('add').hidden=page!==3;
+ $('sdRand').hidden=page!==0;$('sdAll').hidden=page!==0;$('sdCsv').hidden=page>2;$('sdRep').hidden=page>2;$('add').hidden=page!==3;
  $('sdBanner').hidden=!sdNotice;
  if(sdNotice){$('sdBanner').innerHTML='<div class="sd-ok-bar"><span>✓ '+esc(sdNotice)+'</span><button type="button" id="clsNot">Fechar</button></div>';$('clsNot').onclick=()=>{sdNotice='';draw()}}
 
@@ -134,10 +161,12 @@ function draw(){
  $('cards').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});
  const rows=en.filter(({d})=>f<0||(f===0&&isIn(d))||(f===1&&isLA(d))||(f===2&&isCp(d))||(f===3&&d.kind==='done'));
  $('count').textContent='Plantões ('+rows.length+')';
- $('grid').innerHTML='<table><thead><tr><th>Loja / Plantão</th><th>Técnico</th><th>Entrada / Janela</th><th>Checkpoints QR</th><th>Chamados</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'<br>'+C.contactBtns(x,d,true)+'</td><td>'+(x.entrada?'<b>'+fmtHm(Date.parse(x.entrada))+'</b>':'Prev. '+esc(x.hora))+'<small>'+esc(x.hora)+' – '+esc(x.end||'—')+'</small></td><td>'+d.doneCp.length+' confirm.'+(d.failedCp.length?'<small style="color:var(--red);font-weight:700">'+d.failedCp.length+' falha</small>':'')+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td><button type="button" data-det="'+i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
+ $('grid').innerHTML='<table><thead><tr><th>Loja / Plantão</th><th>Técnico</th><th>Entrada / Janela</th><th>Checkpoints QR</th><th>Chamados</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'<br>'+C.contactBtns(x,d,true)+'</td><td>'+(x.entrada?'<b>'+fmtHm(Date.parse(x.entrada))+'</b>':'Prev. '+esc(x.hora))+'<small>'+esc(x.hora)+' – '+esc(x.end||'—')+'</small></td><td>'+d.doneCp.length+' confirm.'+(d.failedCp.length?'<small style="color:var(--red);font-weight:700">'+d.failedCp.length+' falha</small>':'')+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td>'+(d.canSendCp?'<button type="button" class="act-cp" data-cp="'+i+'">⚡ Checkpoint</button>':'')+'<button type="button" data-det="'+i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
+ $('grid').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>sendManualCheckpoint(+b.dataset.cp,false));
  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
 }
 
+$('sdRand').onclick=dispatchRandom;$('sdAll').onclick=dispatchAll;
 $('add').onclick=()=>staffForm();
 $('sdCsv').onclick=()=>{const fn=C.downloadCsv(C.buildDailyCsv(data,Date.now(),false),'fechamento-coordenacao');sdNotice='Exportado '+fn;draw()};
 $('sdRep').onclick=openReport;$('q').oninput=draw;

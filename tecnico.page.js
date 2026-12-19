@@ -379,6 +379,20 @@ function draw(){
  if($('btnNewShift'))$('btnNewShift').onclick=()=>{newShiftMode=true;techGps='';pendingPhoto=null;draw()};
  view.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>resolveStoreCall(idx,b.dataset.res));
 }
-setInterval(()=>{const idx=currentShift();if(idx>=0&&data[idx].s===2){const now=Date.now();(data[idx].randomSlots||[]).forEach(t=>{if(t<=now&&!data[idx].marks?.[t])notifyCheckpoint(data[idx],t)});if(!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))draw()}},30000);
+setInterval(async()=>{
+ const editing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
+ if(!previewMode&&!box.open&&!editing){
+  try{
+   const fresh=await Cloud.refresh();
+   if(fresh&&JSON.stringify(fresh)!==snapshot){data=fresh;snapshot=JSON.stringify(data)}
+  }catch{}
+ }
+ const idx=currentShift();
+ if(idx>=0&&data[idx].s===2){
+  const now=Date.now();
+  (data[idx].randomSlots||[]).forEach(t=>{if(t<=now&&!data[idx].marks?.[t])notifyCheckpoint(data[idx],t)});
+  if(!box.open&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))draw();
+ }
+},30000);
 draw();
 });

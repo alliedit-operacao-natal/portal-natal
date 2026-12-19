@@ -1,3 +1,4 @@
+
 Cloud.start('hub',function(){
  const panel=document.querySelector('.app')
  panel.append(document.querySelector('#hubContent').content.cloneNode(true))

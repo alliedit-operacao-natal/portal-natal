@@ -280,6 +280,13 @@ window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),staf
  },
  async refresh(){if(busy||failed)return null
  if(role==='cliente'&&!clientAuth)return null
+ if(role==='tecnico'){
+  if(!access?.chave)return null
+  const s=await rpc('tecnico_sessao',{chave:access.chave})
+  if(busy||failed)return null
+  shifts=s.turno?[s.turno]:[]
+  return shifts
+ }
  const res=role==='cliente'?await rpc('cliente',{chave:clientAuth.chave,sessao:clientAuth.sessao}):await admin('ler')
  if(busy||failed)return null
  if(role==='cliente')shifts=res;else hydrate(res)
