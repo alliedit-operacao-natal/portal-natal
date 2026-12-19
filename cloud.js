@@ -280,7 +280,7 @@ window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),stor
   if(!access?.chave)throw Error('Sessão do técnico não encontrada. Entre novamente.')
   const code=String(leitura??nome??'').trim().toUpperCase()
   const r=await rpc('ponto',{chave:access.chave,leitura:code})
-  access={...access,...r,leitura:code}
+  access={...access,...r,loja:access.loja||r.loja,leitura:r.payload||code}
   return r
  },
  async refresh(){if(busy||failed)return null

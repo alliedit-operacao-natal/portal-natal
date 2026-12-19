@@ -100,17 +100,19 @@ function openQrScanner({title,store,shiftIdx,onValid}){
   '<p id="qrCamState" style="font-size:12px;color:var(--muted);margin:4px 0">Iniciando câmera ao vivo…</p><p id="qrError" role="alert"></p>'+testBlock;
  box.onclose=stopQrScanner;
  box.showModal();
- let checking=false;const handle=async raw=>{if(checking)return;checking=true;
-  let res;
+ let checking=false;const handle=async(raw,isManual=false)=>{if(checking)return;checking=true;
+  if($('qrError'))$('qrError').textContent='';
+  let res,canonical=raw;
   try{
    const verified=await Cloud.check(techActor,store,raw.trim().toUpperCase())
    techActor=verified.nome
+   canonical=verified.payload||raw
    if(shiftIdx<0&&verified.turno){
     data=[verified.turno];snapshot=JSON.stringify(data)
     if(verified.turno.entrada){stopQrScanner();box.close();draw();return}
    }
    res={ok:true,store}
-  }catch(err){checking=false;res={ok:false,reason:'Confira o cadastro, o nome completo, a loja e o QR. '+err.message}}
+  }catch(err){res={ok:false,reason:'Confira o cadastro, o nome completo, a loja e o QR. '+err.message}}
   if(!res.ok){
    $('qrError').textContent=res.reason;
    markCheck('fraudBlock');
@@ -121,6 +123,7 @@ function openQrScanner({title,store,shiftIdx,onValid}){
     persist();
    }
    C.playTone(220,180);
+   setTimeout(()=>{checking=false},isManual?0:1200);
    return;
   }
   markCheck('qrValid');
@@ -129,23 +132,30 @@ function openQrScanner({title,store,shiftIdx,onValid}){
    const v=$('qrVideo'),c=$('qrSnap');
    if(v&&v.videoWidth&&c){c.width=160;c.height=Math.round(160*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);snap=c.toDataURL('image/jpeg',0.65)}
   }catch{}
-  stopQrScanner();box.close();onValid({payload:raw,verifiedAt:new Date().toISOString(),store:res.store,snap});
+  stopQrScanner();box.close();onValid({payload:canonical,verifiedAt:new Date().toISOString(),store:res.store,snap});
  };
- const manual=document.createElement('button');manual.type='button';manual.textContent='Inserir código do leitor QR';manual.onclick=()=>{const value=prompt('Cole a leitura completa do QR da loja');if(value)handle(value)};box.append(manual)
+ const manual=document.createElement('button');manual.type='button';manual.textContent='Digitar código verificador';manual.onclick=()=>{const value=prompt('Digite o código VERIFICADOR exibido abaixo do QR da loja (ou cole a leitura completa do QR)');if(value)handle(value,true)};box.append(manual)
  if(isTest){
-  $('qrSimOk').onclick=()=>handle(C.storeQrPayload(info.store).payload);
-  $('qrSimBad').onclick=()=>handle('SEP|LOJAFRAUDE|999999');
+  $('qrSimOk').onclick=()=>handle(C.storeQrPayload(info.store).payload,true);
+  $('qrSimBad').onclick=()=>handle('SEP|LOJAFRAUDE|999999',true);
  }
  if(!isTest&&navigator.mediaDevices?.getUserMedia){
   navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(stream=>{
    qrStream=stream;const v=$('qrVideo');if(!v){stopQrScanner();return}
    v.srcObject=stream;
+   let det=null;
    if(typeof BarcodeDetector!=='undefined'){
+    try{det=new BarcodeDetector({formats:['qr_code']})}catch{det=null}
+   }
+   if(det){
     $('qrCamState').textContent='Câmera ativa · aponte para o QR Code da loja.';
-    const det=new BarcodeDetector({formats:['qr_code']});
-    qrScanTimer=setInterval(async()=>{if(!v.videoWidth)return;try{const codes=await det.detect(v);if(codes.length)handle(codes[0].rawValue)}catch{}},350);
+    qrScanTimer=setInterval(async()=>{if(!v.videoWidth||checking)return;try{const codes=await det.detect(v);if(codes.length)handle(codes[0].rawValue,false)}catch{}},350);
+   }else if(typeof window.jsQR==='function'){
+    $('qrCamState').textContent='Câmera ativa · aponte para o QR Code da loja.';
+    const sc=document.createElement('canvas'),sctx=sc.getContext('2d',{willReadFrequently:true});
+    qrScanTimer=setInterval(()=>{if(!v.videoWidth||checking||!sctx)return;try{const scale=Math.min(1,560/v.videoWidth),w=Math.max(1,Math.round(v.videoWidth*scale)),h=Math.max(1,Math.round(v.videoHeight*scale));sc.width=w;sc.height=h;sctx.drawImage(v,0,0,w,h);const img=sctx.getImageData(0,0,w,h);const code=window.jsQR(img.data,w,h,{inversionAttempts:'attemptBoth'});if(code&&code.data)handle(code.data,false)}catch{}},250);
    }else{
-    $('qrCamState').textContent='Câmera ativa. Este navegador não possui leitor automático BarcodeDetector.'+(isTest?' Use os botões [Teste] abaixo.':'');
+    $('qrCamState').textContent='Câmera ativa. Este navegador não possui leitor automático.'+(isTest?' Use os botões [Teste] abaixo.':' Use o botão abaixo para digitar o código verificador.');
    }
   }).catch(()=>{$('qrCamState').textContent='Câmera indisponível ou sem permissão.'+(isTest?' Use os botões [Teste] abaixo para homologar.':'')});
  }else{
@@ -158,7 +168,7 @@ function runSelfDiag(){
  const p=C.storeQrPayload('1960 - JK IGUATEMI'),svg=C.qrSvg(p.payload);
  res.push(svg.includes('viewBox="0 0 33 33"')&&C.verifyStoreQr(p.payload,'1960 - JK IGUATEMI').ok&&!C.verifyStoreQr('SEP|OUTRA|000000','1960 - JK IGUATEMI').ok?'✓ Motor QR + Anti-fraude: OK (SVG 25×25 e bloqueio ativo)':'✕ Motor QR + Anti-fraude: falha');
  res.push(navigator.mediaDevices?.getUserMedia?'✓ API de Câmera ao vivo: disponível':'⚠ API de Câmera ao vivo: indisponível neste navegador/origem');
- res.push(typeof BarcodeDetector!=='undefined'?'✓ Leitor nativo BarcodeDetector: disponível':'⚠ BarcodeDetector: indisponível (comum em desktop; em Android Chrome funciona nativo)');
+ res.push(typeof BarcodeDetector!=='undefined'?'✓ Leitor nativo BarcodeDetector: disponível':typeof window.jsQR==='function'?'✓ Leitor QR (jsQR): disponível (fallback automático para Safari/iOS)':'⚠ Leitor automático de QR: indisponível');
  res.push(navigator.geolocation?'✓ API de Geolocalização (GPS): disponível':'⚠ Geolocalização: indisponível');
  res.push((window.AudioContext||window.webkitAudioContext)?'✓ Alerta sonoro (Web Audio): disponível':'⚠ Web Audio: indisponível');
  res.push(typeof Notification!=='undefined'?'✓ Notificações Push locais: '+Notification.permission:'⚠ Notificações: indisponíveis');
