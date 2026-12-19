@@ -418,7 +418,7 @@ function draw(){
  let html=(previewMode?'<div class="preview-note"><strong>Prévia Engemon IT</strong> · Sem registro de expediente ou envio de chamados.</div>':'')+renderTestDock()+'<div class="t-bar"><div class="t-id"><small>'+(isTest?'Ambiente de teste do técnico':esc(x?.loja||techStore||'Atendimento em loja'))+'</small><strong>'+esc(techActor||'Técnico autenticado')+'</strong></div>'+alertBtn+badge+'</div>';
  if(!x||!x.entrada){
 
-  html+='<section class="t-card"><div class="ch"><span class="mark"></span><h2>Início do atendimento</h2></div>'+
+  html+='<section class="t-card"><div class="ch"><span class="mark"></span><h2>Check-in em loja</h2></div>'+
    '<p style="margin:0 0 12px;color:var(--muted)">Confira os equipamentos e escaneie o QR Code da loja para iniciar o atendimento.</p>'+
    '<form id="tCheckinForm">'+
    '<small style="display:block;font-weight:700;color:var(--ink);margin-bottom:6px">Equipamentos · toque para indicar uma falha</small><div class="hc-grid">'+
@@ -426,7 +426,7 @@ function draw(){
    '</div>'+
    '<label>Observação inicial (opcional)<input id="tObs" maxlength="200"></label>'+
    '<p id="tGpsStatus" role="status" style="font-size:12px;color:var(--muted)">'+(previewMode?'GPS desativado na prévia.':'Ao validar o QR, o portal solicitará sua localização.')+'</p>'+
-   '<button class="dark t-btn">Escanear QR e iniciar atendimento</button></form></section>';
+   '<button class="dark t-btn">Escanear QR Code</button></form></section>';
  }else if(x.s===3){
   const calls=x.chamados||[];
   html+='<div class="t-kpis"><div class="t-kpi ok"><small>Checkpoints QR</small><b>'+done.length+'</b></div><div class="t-kpi"><small>Chamados</small><b>'+calls.length+'</b></div></div>'+
