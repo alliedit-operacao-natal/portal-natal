@@ -88,7 +88,9 @@ function dispatchAll(){
 }
 function openDetail(i){
  const x=data[i],d=C.shiftDiag(x,Date.now());box.className='';
+ const gpsCoords=String(x.gpsCheckin||'').match(/-?\d+\.\d+,\s*-?\d+\.\d+/);
  box.innerHTML=closeBtn+'<h2>'+esc(x.loja)+' · '+esc(x.id)+'</h2><p>'+esc(x.tecnico)+' · '+esc(x.hora)+' – '+esc(x.end||'—')+' · <em class="'+d.pill+'">'+esc(d.label)+'</em><br>'+C.contactBtns(x,d,false)+'</p>'+
+  (x.gpsCheckin?'<p><b>GPS no check-in:</b> '+esc(x.gpsCheckin)+(gpsCoords?' · <a target="_blank" rel="noreferrer" href="https://www.google.com/maps?q='+encodeURIComponent(gpsCoords[0].replace(/\s+/g,''))+'">Ver mapa ↗</a>':'')+'</p>':'')+
   (x.s<3&&d.canSendCp?'<div class="sd-actions"><button type="button" class="btn-cp" id="detCp">⚡ Enviar checkpoint QR agora</button></div>':'')+
   (x.replacements?.length?'<p><b>Substituições:</b> '+x.replacements.map(s=>esc(s.de)+' → '+esc(s.para)+' ('+esc(s.motivo)+')').join(' · ')+'</p>':'')+
   (x.fraudAlerts?.length?'<p style="color:var(--red)"><b>Alertas QR bloqueados ('+x.fraudAlerts.length+'):</b> '+esc(x.fraudAlerts[0].reason)+'</p>':'')+

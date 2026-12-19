@@ -165,17 +165,22 @@ function runSelfDiag(){
  const el=$('diagOut');if(el){el.hidden=false;el.innerHTML=res.map(r=>'<div>'+esc(r)+'</div>').join('')}
 }
 function grabGps(){
- if(!navigator.geolocation)return alert('GPS indisponível neste navegador.');
- if($('tGpsStatus'))$('tGpsStatus').textContent='Obtendo localização…';
+ if(!navigator.geolocation){
+  if($('tGpsStatus')){$('tGpsStatus').style.color='var(--red)';$('tGpsStatus').textContent='GPS obrigatório indisponível neste navegador.'}
+  return alert('GPS obrigatório indisponível neste navegador.');
+ }
+ if($('tGpsStatus')){$('tGpsStatus').style.color='var(--muted)';$('tGpsStatus').textContent='Obtendo localização…'}
  navigator.geolocation.getCurrentPosition(({coords:c})=>{
   techGps=c.latitude.toFixed(5)+', '+c.longitude.toFixed(5)+' (±'+Math.round(c.accuracy)+' m · '+fmtHm(Date.now())+')';
-  if($('tGpsStatus'))$('tGpsStatus').innerHTML='GPS capturado: <a target="_blank" rel="noreferrer" href="https://www.google.com/maps?q='+c.latitude+','+c.longitude+'">Ver mapa ↗</a> · ±'+Math.round(c.accuracy)+' m';
- },()=>{if($('tGpsStatus'))$('tGpsStatus').textContent='GPS indisponível agora. Você pode prosseguir.'},{enableHighAccuracy:true,timeout:12000});
+  if($('tGpsBtn'))$('tGpsBtn').textContent='📍 Atualizar GPS';
+  if($('tGpsStatus')){$('tGpsStatus').style.color='var(--green)';$('tGpsStatus').innerHTML='✓ GPS capturado: <a target="_blank" rel="noreferrer" href="https://www.google.com/maps?q='+c.latitude+','+c.longitude+'">Ver mapa ↗</a> · ±'+Math.round(c.accuracy)+' m'}
+ },()=>{if($('tGpsStatus')){$('tGpsStatus').style.color='var(--red)';$('tGpsStatus').textContent='GPS obrigatório não obtido. Ative a localização do aparelho e tente novamente.'}},{enableHighAccuracy:true,timeout:12000});
 }
 function techCheckin(idx,qrPayload,qrSnap){
  ;
  const loja=techStore||'',end=$('tEnd').value;
  if(!loja||!end)return alert('Informe a previsão de saída.');
+ if(!isTest&&!techGps)return alert('Capture sua localização (GPS) antes de concluir o check-in.');
 
  const now=Date.now(),hora=fmtHm(now),dt=today();
  if(hora===end)return alert('O horário de saída precisa ser diferente da chegada.');
@@ -327,7 +332,7 @@ function draw(){
    '<div class="t-row"><label>Horário de chegada<input readonly value="'+fmtHm(now)+'"></label><label>Previsão de saída<input id="tEnd" type="time" required value="'+esc(x?.end||'22:00')+'"></label></div>'+
    '<small style="display:block;font-weight:700;color:var(--ink);margin-bottom:6px">Equipamentos · toque para indicar uma falha</small><div class="hc-grid">'+
    healthItems.map(([k,lb])=>'<button type="button" id="hc_'+k+'" class="hc-btn'+(techHealth[k]?'':' bad')+'">'+esc(lb)+'<span>'+(techHealth[k]?'✓ OK':'✕ Falha')+'</span></button>').join('')+
-   '</div><div class="t-sub"><button type="button" id="tGpsBtn">Capturar GPS (opcional)</button><span id="tGpsStatus" style="font-size:12px;color:var(--muted)">'+(techGps?'GPS pronto: '+esc(techGps):'Somente no check-in')+'</span></div>'+
+   '</div><div class="t-sub"><button type="button" id="tGpsBtn">'+(techGps?'📍 Atualizar GPS':'📍 Capturar GPS (obrigatório)')+'</button><span id="tGpsStatus" style="font-size:12px;color:'+(techGps?'var(--green)':'var(--red)')+'">'+(techGps?'✓ GPS pronto: '+esc(techGps):'Obrigatório antes de escanear o QR')+'</span></div>'+
    '<label>Observação inicial (opcional)<input id="tObs" maxlength="200" placeholder="Ex.: Chegada no backstage / entrega de crachá"></label>'+
    '<button class="dark t-btn">Escanear QR e iniciar expediente</button></form></section>';
  }else if(x.s===3){
@@ -365,7 +370,7 @@ function draw(){
  if($('tAlertBtn'))$('tAlertBtn').onclick=()=>{alertsEnabled=true;C.playTone(880,100);if(typeof Notification!=='undefined'&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});draw()};
  healthItems.forEach(([k,lb])=>{if($('hc_'+k))$('hc_'+k).onclick=()=>{techHealth[k]=!techHealth[k];$('hc_'+k).className='hc-btn'+(techHealth[k]?'':' bad');$('hc_'+k).innerHTML=esc(lb)+'<span>'+(techHealth[k]?'✓ OK':'✕ Falha')+'</span>'}});
  if($('tGpsBtn'))$('tGpsBtn').onclick=previewMode?()=>alert('GPS desativado na prévia.'):grabGps;
- if($('tCheckinForm'))$('tCheckinForm').onsubmit=e=>{e.preventDefault();if(previewMode)return alert('Prévia visual. Nenhum expediente será iniciado.');const loja=x?.loja||techStore,end=$('tEnd').value;if(!loja||!end)return alert('Informe a previsão de saída.');openQrScanner({title:'Validar QR Code · Check-in',store:loja,shiftIdx:idx,onValid:q=>techCheckin(idx,q.payload,q.snap)})};
+ if($('tCheckinForm'))$('tCheckinForm').onsubmit=e=>{e.preventDefault();if(previewMode)return alert('Prévia visual. Nenhum expediente será iniciado.');if(!isTest&&!techGps){grabGps();return alert('Capture sua localização (GPS) antes de escanear o QR Code da loja.')}const loja=x?.loja||techStore,end=$('tEnd').value;if(!loja||!end)return alert('Informe a previsão de saída.');openQrScanner({title:'Validar QR Code · Check-in',store:loja,shiftIdx:idx,onValid:q=>techCheckin(idx,q.payload,q.snap)})};
  if($('btnCpQr'))$('btnCpQr').onclick=()=>openQrScanner({title:'Checkpoint Randômico · Ponto de validação técnica',store:x.loja,shiftIdx:idx,onValid:q=>confirmCheckpoint(idx,q.payload,q.snap)});
  if($('btnStartBreak'))$('btnStartBreak').onclick=()=>startBreak(idx);
  if($('btnEndBreak'))$('btnEndBreak').onclick=()=>endBreak(idx);
