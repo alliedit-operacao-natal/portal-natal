@@ -2,7 +2,7 @@
 Cloud.start('coordenacao',function(){
 "use strict";
 const Auth=window.AuthGate,C=window.SephoraCore,{$,esc,norm,digits,phoneFmt,cpfFmt,fmtHm,today,key}=C;
-const ROLE='coordenacao',PAGES=['Operação ao vivo','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Auditoria & Segurança','Dashboard'];
+const ROLE='coordenacao',PAGES=['Operação ao vivo','Lista de presença','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Auditoria & Segurança','Dashboard'];
 const box=$('box'),closeBtn='<button style="float:right" data-close-dialog>Fechar</button>';
 let data=[],snapshot='',page=0,f=-1,sdNotice='';
 
@@ -100,13 +100,95 @@ function openDetail(i){
 function draw(){
  const sess=Cloud.session();
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
- $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===1&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
+ $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===2&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
  $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(PAGES[+b.dataset.pg]==='Dashboard'){location.href='dashboard.html';return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
- $('sdRand').hidden=page!==0;$('sdAll').hidden=page!==0;$('sdCsv').hidden=page>2;$('sdRep').hidden=page>2;$('add').hidden=page!==3;
+ $('sdRand').hidden=page!==0;$('sdAll').hidden=page!==0;$('sdCsv').hidden=page===1||page>3;$('sdRep').hidden=page===1||page>3;$('add').hidden=page!==4;
  $('sdBanner').hidden=!sdNotice;
  if(sdNotice){$('sdBanner').innerHTML='<div class="sd-ok-bar"><span>✓ '+esc(sdNotice)+'</span><button type="button" id="clsNot">Fechar</button></div>';$('clsNot').onclick=()=>{sdNotice='';draw()}}
 
- if(page===5){
+ if(page===1){
+  $('title').textContent='Lista de presença · Lojas com técnico';
+  const dtHoje=today(),dtBr=dtHoje.split('-').reverse().join('/');
+  const byStore=new Map();
+  C.directory().forEach(t=>{
+   const st=C.storeLabel(t.store||'')||t.store;
+   if(!st)return;
+   if(!byStore.has(st))byStore.set(st,[]);
+   byStore.get(st).push(t);
+  });
+  const presRows=[...byStore.entries()].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR')).map(([store,techs])=>{
+   techs.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+   const todayShifts=data.map((x,i)=>({x,i})).filter(({x})=>x.date===dtHoje&&!x.isTestShift&&!String(x.id||'').startsWith('TST-')&&norm(x.loja)===norm(store));
+   const checkedIn=todayShifts.filter(o=>o.x.entrada);
+   const active=checkedIn.find(o=>o.x.s===2);
+   const finished=checkedIn.find(o=>o.x.s===3);
+   const chosen=active||finished||null;
+   const d=chosen?C.shiftDiag(chosen.x,now):null;
+   const ok=Boolean(chosen),inStore=Boolean(chosen&&chosen.x.s===2),done=Boolean(chosen&&chosen.x.s===3);
+   const statusLabel=!ok?'Faltando':done?'OK · Encerrado':'OK · Em loja';
+   const ord=ok?(inStore?1:2):0;
+   return {store,techs,chosen,d,ok,inStore,done,statusLabel,ord};
+  }).sort((a,b)=>a.ord-b.ord||a.store.localeCompare(b.store,'pt-BR'));
+  const okCount=presRows.filter(r=>r.ok).length,missCount=presRows.filter(r=>!r.ok).length;
+  const inCount=presRows.filter(r=>r.inStore).length,doneCount=presRows.filter(r=>r.done).length;
+  $('cards').innerHTML=[
+   ['Lojas c/ Técnico',presRows.length],
+   ['OK (Check-in)',okCount],
+   ['Faltando',missCount],
+   ['Em loja agora',inCount],
+   ['Concluídos',doneCount]
+  ].map(([t,n],i)=>'<button class="'+(f===i-1?'on':'')+'" data-f="'+(i-1)+'">'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
+  $('cards').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});
+  const rows=presRows.filter(r=>{
+   if(f===0&&!r.ok)return false;
+   if(f===1&&r.ok)return false;
+   if(f===2&&!r.inStore)return false;
+   if(f===3&&!r.done)return false;
+   if(!q)return true;
+   const techTxt=r.techs.map(t=>t.name+' '+(t.login||C.techLogin(t.name,t.store))).join(' ');
+   return norm(r.store+' '+techTxt+' '+r.statusLabel+' '+(r.ok?'ok presente':'faltando ausente')).includes(q);
+  });
+  $('count').textContent='Lista de presença ('+rows.length+'/'+presRows.length+')';
+  const contactMissing=techs=>techs.map(t=>{
+   const tel=digits(t.tel||'');
+   if(![10,11].includes(tel.length))return '';
+   const msg='Olá '+t.name+', aqui é a Coordenação Allied IT (Sephora). Ainda não identificamos seu check-in na loja '+t.store+'. Poderia confirmar sua chegada?';
+   return '<span class="c-btns"><a class="c-link" href="tel:+55'+tel+'" title="Ligar para '+esc(phoneFmt(tel))+'">📞</a><a class="c-link wa" target="_blank" rel="noreferrer" href="https://wa.me/55'+tel+'?text='+encodeURIComponent(msg)+'" title="WhatsApp '+esc(t.name)+'">💬 '+esc(t.name.split(' ')[0])+'</a></span>';
+  }).filter(Boolean).join(' ');
+  const copyTxt=[
+   'Lista de Presença · Operação Natal ('+dtBr+' às '+fmtHm(now)+')',
+   'OK: '+okCount+'/'+presRows.length+' | Faltando: '+missCount+' | Em loja: '+inCount+' | Concluídos: '+doneCount,
+   '',
+   'FALTANDO CHECK-IN ('+missCount+'):',
+   ...(presRows.filter(r=>!r.ok).map(r=>'• '+r.store+' — '+r.techs.map(t=>t.name).join(' / '))||['Nenhum']),
+   '',
+   'OK ('+okCount+'):',
+   ...(presRows.filter(r=>r.ok).map(r=>'• '+r.store+' — '+r.chosen.x.tecnico+' (entrada '+fmtHm(Date.parse(r.chosen.x.entrada))+(r.done?' · encerrado':'')+')')||['Nenhum'])
+  ].join('\n');
+  $('grid').innerHTML='<div style="padding:12px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FAFAFA"><span><b>'+dtBr+'</b> · <em class="s3">'+okCount+' OK</em> <em class="'+(missCount?'s2':'s0')+'">'+missCount+' faltando</em> · atualizado às '+fmtHm(now)+' (UTC−3)</span><button type="button" id="copyPres" class="sd-tool" style="margin-left:auto">📋 Copiar lista de presença</button></div>'+
+   '<table><thead><tr><th>Loja</th><th>Técnico(s) escalado(s)</th><th>Entrada / Saída</th><th>Checkpoints</th><th>Presença</th><th>Ações</th></tr></thead><tbody>'+
+   rows.map(r=>{
+    const techList=r.techs.map(t=>{
+     const isActiveTech=r.chosen&&norm(r.chosen.x.tecnico)===norm(t.name);
+     return '<div>'+(isActiveTech?'<b>'+esc(t.name)+'</b>':esc(t.name))+' <small style="display:inline"><code>'+esc(t.login||C.techLogin(t.name,t.store))+'</code></small></div>';
+    }).join('');
+    const horario=r.chosen
+     ?'<b>'+fmtHm(Date.parse(r.chosen.x.entrada))+'</b>'+(r.chosen.x.saida?' / '+fmtHm(Date.parse(r.chosen.x.saida)):' / prev. '+esc(r.chosen.x.end||'—'))
+     :'—';
+    const cps=r.chosen?(r.d.doneCp.length+' confirm.'+(r.d.failedCp.length?'<small style="color:var(--red);font-weight:700">'+r.d.failedCp.length+' falha</small>':'')):'—';
+    const badge=r.ok?'<em class="s3">✓ '+esc(r.statusLabel)+'</em>':'<em class="s2">✕ Faltando</em>';
+    const acoes=r.ok
+     ?((r.d.canSendCp?'<button type="button" class="act-cp" data-cp="'+r.chosen.i+'">⚡ Checkpoint</button>':'')+'<button type="button" data-det="'+r.chosen.i+'">Gerenciar</button>')
+     :(contactMissing(r.techs)||'<small style="color:var(--muted)">Sem telefone</small>');
+    return '<tr><td><b>'+esc(r.store)+'</b>'+(r.chosen?'<small>'+esc(r.chosen.x.id)+'</small>':'')+'</td><td style="white-space:normal;min-width:210px">'+techList+'</td><td>'+horario+'</td><td>'+cps+'</td><td>'+badge+'</td><td>'+acoes+'</td></tr>';
+   }).join('')+
+   '</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Nenhuma loja encontrada neste filtro.</p>':'');
+  $('copyPres').onclick=async()=>{try{await navigator.clipboard.writeText(copyTxt);sdNotice='Lista de presença copiada!';draw()}catch{prompt('Copie a lista de presença:',copyTxt)}};
+  $('grid').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>sendManualCheckpoint(+b.dataset.cp,false));
+  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
+  return;
+ }
+ if(page===6){
   $('title').textContent='Auditoria & Segurança';
   const authEvents=[];
   const qrFraud=[];data.forEach(x=>(x.fraudAlerts||[]).forEach(a=>qrFraud.push({loja:x.loja,tecnico:x.tecnico,...a})));
@@ -120,7 +202,7 @@ function draw(){
   $('copyTestUrl').onclick=async()=>{try{await navigator.clipboard.writeText(testUrl);sdNotice='Link Test do Técnico copiado!';draw()}catch{}};
   return;
  }
- if(page===3){
+ if(page===4){
   $('title').textContent='Técnicos (Acesso Restrito)';$('cards').innerHTML='';
   const rows=C.directory().filter(t=>!q||norm(t.name+' '+t.store+' '+(t.login||C.techLogin(t.name,t.store))).includes(q)||digits(q)&&t.cpf.includes(digits(q))).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   $('count').textContent='Cadastros ('+rows.length+')';
@@ -128,7 +210,7 @@ function draw(){
   $('grid').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>staffForm(b.dataset.ed));
   return;
  }
- if(page===4){
+ if(page===5){
   $('title').textContent='Pontos de validação técnica (Gestão & Rotação)';$('cards').innerHTML='';
   const stores=C.allStores(data).filter(s=>!q||norm(s).includes(q));
   $('count').textContent='Lojas ('+stores.length+')';
@@ -137,7 +219,7 @@ function draw(){
   $('grid').querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{C.rotateStoreQr(b.dataset.rot);sdNotice='Segredo QR rotacionado para '+b.dataset.rot+'.';draw()});
   return;
  }
- if(page===1){
+ if(page===2){
   $('title').textContent='Central de Alertas e Exceções';
   const filt=alerts.filter(a=>!q||norm(a.loja+' '+a.tecnico+' '+a.msg).includes(q));
   $('cards').innerHTML=[['Total de alertas',alerts.length],['Atrasos / Faltas',alerts.filter(a=>a.cat==='absent').length],['Checkpoints / Pausa',alerts.filter(a=>a.cat==='cp_fail').length],['Segurança / Fraude',alerts.filter(a=>a.cat==='fraud').length],['Apoio Service Desk',alerts.filter(a=>a.cat==='call').length]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
@@ -146,7 +228,7 @@ function draw(){
   $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
   return;
  }
- if(page===2){
+ if(page===3){
   $('title').textContent='Chamados das Lojas';
   const all=[];data.forEach((x,i)=>(x.chamados||[]).forEach(c=>all.push({x,i,c})));
   $('cards').innerHTML=[['Total registrados',all.length],['Aguardando Apoio SD',all.filter(o=>o.c.status!=='Resolvido em loja').length],['Resolvidos em loja',all.filter(o=>o.c.status==='Resolvido em loja').length]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
