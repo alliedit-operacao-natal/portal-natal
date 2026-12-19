@@ -403,6 +403,36 @@ function draw(){
  if($('btnNewShift'))$('btnNewShift').onclick=()=>{newShiftMode=true;techGps='';pendingPhoto=null;draw()};
  view.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>resolveStoreCall(idx,b.dataset.res));
 }
+const APP_VER=document.querySelector('meta[name="app-version"]')?.content||'';
+let updatePending=false,lastVerCheck=0;
+function isSafeToReload(){
+ if(box.open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return false;
+ if($('tDesc')?.value.trim()||$('tSummary')?.value.trim()||$('tPending')?.value.trim()||pendingPhoto)return false;
+ return true;
+}
+function applyAutoReload(targetVer){
+ if(!isSafeToReload()){updatePending=true;return}
+ try{
+  if(sessionStorage.getItem('natal_reloaded_ver')===targetVer)return;
+  sessionStorage.setItem('natal_reloaded_ver',targetVer);
+ }catch{}
+ location.reload();
+}
+async function checkAppUpdate(force=false){
+ if(!APP_VER||previewMode)return;
+ const now=Date.now();
+ if(!force&&now-lastVerCheck<45000)return;
+ lastVerCheck=now;
+ try{
+  const r=await fetch('version.json?t='+now,{cache:'no-store'});
+  if(!r.ok)return;
+  const info=await r.json();
+  if(info?.v&&info.v!==APP_VER)applyAutoReload(info.v);
+  else if(info?.v===APP_VER){updatePending=false;try{sessionStorage.removeItem('natal_reloaded_ver')}catch{}}
+ }catch{}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAppUpdate(true)});
+setTimeout(()=>checkAppUpdate(true),15000);
 setInterval(async()=>{
  const editing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
  if(!previewMode&&!box.open&&!editing){
@@ -411,6 +441,8 @@ setInterval(async()=>{
    if(fresh&&JSON.stringify(fresh)!==snapshot){data=fresh;snapshot=JSON.stringify(data)}
   }catch{}
  }
+ if(updatePending)checkAppUpdate(true);
+ else checkAppUpdate(false);
  const idx=currentShift();
  if(idx>=0&&data[idx].s===2){
   const now=Date.now();
