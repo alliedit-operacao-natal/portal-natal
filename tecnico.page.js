@@ -224,7 +224,7 @@ function confirmCheckpoint(i,qrPayload,qrSnap){
  due.forEach(t=>{x.marks[t]={at:new Date(now).toISOString(),qr:true,snap:qrSnap||''};x.log.unshift('Checkpoint randômico confirmado (QR) · '+fmtHm(t))});
  markCheck('checkpoint');persist();draw();
 }
-function startBreak(i,mins=60){
+function startBreak(i,mins=90){
  const x=data[i],now=Date.now();
  if((x.randomSlots||[]).some(t=>t<=now&&!x.marks?.[t]))return alert('Confirme o checkpoint ativo antes de iniciar o intervalo.');
  x.pauseStart=now;x.pauseUntil=now+mins*60000;
@@ -304,7 +304,7 @@ function renderTestDock(){
   ['checkin','1. Check-in + Health'],
   ['fraudBlock','2. Bloqueio QR inválido'],
   ['qrValid','3. Leitura QR válida'],
-  ['break','4. Intervalo (1h)'],
+  ['break','4. Intervalo (1h30)'],
   ['checkpoint','5. Checkpoint QR'],
   ['checkout','6. Chamado + Check-out']
  ];
@@ -346,7 +346,7 @@ function draw(){
    ?'<div class="cp-alert"><h3>Checkpoint Randômico Ativo · '+fmtHm(due[0])+'</h3><p>'+(15-Math.floor((now-due[0])/60000)>0?'Escaneie o <b>Ponto de validação técnica de '+esc(x.loja)+'</b>. Prazo restante: <b>'+(15-Math.floor((now-due[0])/60000))+' min</b>.':'Checkpoint solicitado há <b>'+Math.floor((now-due[0])/60000)+' min</b>. Confirme agora.')+'</p><button type="button" class="cp-btn" id="btnCpQr">Escanear QR e Confirmar Presença</button></div>'
    :onBreak
     ?'<div class="cp-ok"><p><b>☕ Em intervalo</b> · Retorno previsto às <b>'+fmtHm(x.pauseUntil)+'</b>. Checkpoints suspensos.</p><div class="t-sub" style="margin:0"><button type="button" class="dark" id="btnEndBreak">Retomar Expediente na Loja</button></div></div>'
-    :'<div class="cp-ok"><p>Nenhum checkpoint pendente agora. Solicitações por QR ocorrem em horários aleatórios até '+esc(x.end)+'.</p>'+(done.length?'<div class="cp-hist">'+done.map(t=>'<em class="s3">✓ QR '+fmtHm(t)+'</em>').join('')+'</div>':'<p style="color:var(--muted);font-size:12px">Nenhuma confirmação ainda neste turno.</p>')+'<div class="t-sub" style="margin:0"><button type="button" id="btnStartBreak">☕ Iniciar Intervalo (1h)</button>'+(isTest?'<button type="button" id="btnSimCp">⚡ Simular alerta de checkpoint (teste)</button>':'')+'</div></div>';
+    :'<div class="cp-ok"><p>Nenhum checkpoint pendente agora. Solicitações por QR ocorrem em horários aleatórios até '+esc(x.end)+'.</p>'+(done.length?'<div class="cp-hist">'+done.map(t=>'<em class="s3">✓ QR '+fmtHm(t)+'</em>').join('')+'</div>':'<p style="color:var(--muted);font-size:12px">Nenhuma confirmação ainda neste turno.</p>')+'<div class="t-sub" style="margin:0"><button type="button" id="btnStartBreak">☕ Iniciar Intervalo (1h30)</button>'+(isTest?'<button type="button" id="btnSimCp">⚡ Simular alerta de checkpoint (teste)</button>':'')+'</div></div>';
   html+='<div class="t-kpis"><div class="t-kpi"><small>Entrada</small><b>'+fmtHm(Date.parse(x.entrada))+'</b></div><div class="t-kpi"><small>Saída prev.</small><b>'+esc(x.end||'—')+'</b></div><div class="t-kpi '+(due.length?'red':'ok')+'"><small>Checkpoints QR</small><b>'+done.length+'</b></div><div class="t-kpi"><small>Chamados</small><b>'+resolved+'/'+calls.length+'</b></div></div>'+
    '<section class="t-card"><div class="ch"><span class="mark'+(due.length?'':' ok')+'"></span><h2>Validações por QR Code</h2><span class="note">'+esc(x.loja)+'</span></div>'+cpBox+'</section>'+
    '<section class="t-card"><div class="ch"><span class="mark"></span><h2>Chamados da loja</h2><span class="note">'+calls.length+' no turno</span></div>'+
