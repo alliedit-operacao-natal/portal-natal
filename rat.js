@@ -25,7 +25,7 @@ function pagina(x,equipe,op={}){
  for(let i=0;i<Math.max(1,Math.ceil(equipamentos.length/2));i++)linhas+='<tr class="vazia"><td>'+esc(equipamentos[i*2])+'</td><td>'+esc(r.series?.[equipamentos[i*2]])+'</td><td>'+esc(equipamentos[i*2+1])+'</td><td>'+esc(r.series?.[equipamentos[i*2+1]])+'</td></tr>'
  const relato=(r.resumo||'')+(pendente?'\nPendências: '+r.pendencias:'')
  return '<section class="rat">'+
-  '<table class="topo"><tr><td class="marca"><img alt="Engemon" src="'+LOGO_ENGEMON+'"><br>Engemon IT</td><th>RELATÓRIO DE ATENDIMENTO<br>TÉCNICO</th><td class="cliente">SEPHORA</td></tr></table>'+
+  '<table class="topo"><tr><td class="marca"><img alt="Engemon" src="'+LOGO_ENGEMON+'"></td><th>RELATÓRIO DE ATENDIMENTO<br>TÉCNICO</th><td class="cliente">SEPHORA</td></tr></table>'+
   '<div class="titulo">COBERTURA DE NATAL</div>'+
   '<table><tr><td>Sigla / Nº da Loja: '+esc(x.loja)+'</td><td>Cidade: '+esc(l[0])+'</td><td>Estado: '+esc(l[1])+'</td></tr>'+
   '<tr><td colspan="3">Endereço: '+esc(l[2])+'</td></tr><tr><td>Contato: </td><td colspan="2">Telefone: </td></tr></table>'+
