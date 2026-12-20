@@ -24,7 +24,7 @@ async function staffForm(id){
  box.innerHTML=closeBtn+'<h2>'+(id?'Editar técnico':'Novo técnico')+'</h2><form id="staffForm" autocomplete="off">'+[['name','Nome completo',120,'Nome e sobrenome'],['cpf','CPF',14,'000.000.000-00'],['rg','RG (opcional)',25,'Se houver'],['tel','Telefone com DDD',16,'(00) 00000-0000']].map(([k,lb,n,h])=>'<label>'+lb+'<input id="reg_'+k+'" maxlength="'+n+'" '+(k==='rg'?'':'required ')+(k==='tel'||k==='cpf'?'inputmode="numeric" ':'')+'placeholder="'+h+'" value="'+esc(k==='cpf'?cpfFmt(t.cpf||''):k==='tel'?phoneFmt(t.tel||''):t[k]||'')+'"></label>').join('')+
  '<label>Loja de vínculo<select required id="reg_store"><option value="">Selecione a loja</option>'+
  source.stores.map(label=>'<option value="'+esc(label)+'"'+(label===t.store?' selected':'')+'>'+esc(label)+'</option>').join('')+
- '</select></label><small>Supabase · Use apenas dados fictícios.</small><p id="errorMsg" role="alert"></p><button class="dark">Salvar técnico</button></form>';
+ '</select></label><small>Dados pessoais: use somente para a operação.</small><p id="errorMsg" role="alert"></p><button class="dark">Salvar técnico</button></form>';
  box.showModal();
  $('reg_cpf').onblur=()=>{$('reg_cpf').value=cpfFmt(digits($('reg_cpf').value))};
  $('reg_tel').onblur=()=>{$('reg_tel').value=phoneFmt(digits($('reg_tel').value))};
@@ -237,8 +237,9 @@ function draw(){
   const quando=({x,c})=>Date.parse(x.date+'T'+c.hora+':00-03:00')+(c.hora<x.hora?86400000:0)||0;
   all.sort((a,b)=>quando(b)-quando(a));
   $('cards').innerHTML=[['Total registrados',all.length],['Aguardando Apoio SD',all.filter(o=>o.c.status!=='Resolvido em loja').length],['Resolvidos em loja',all.filter(o=>o.c.status==='Resolvido em loja').length]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
-  $('count').textContent='Chamados ('+all.length+')';
-  $('grid').innerHTML='<table><thead><tr><th>ID / Hora</th><th>Loja / Técnico</th><th>Categoria</th><th>Descrição</th><th>Status</th></tr></thead><tbody>'+all.map(({x,c})=>'<tr><td>'+esc(c.id)+'<small>'+esc(c.hora)+'</small></td><td><b>'+esc(x.loja)+'</b><small>'+esc(x.tecnico)+'</small></td><td>'+esc(c.cat)+'</td><td style="white-space:normal;min-width:220px">'+esc(c.desc)+'</td><td><em class="'+(c.status==='Resolvido em loja'?'s3':'s2')+'">'+esc(c.status)+'</em></td></tr>').join('')+'</tbody></table>';
+  const vistos=all.filter(({x,c})=>!q||norm([x.loja,x.tecnico,c.id,c.cat,c.equip,c.desc,c.status].join(' ')).includes(q));
+  $('count').textContent='Chamados ('+vistos.length+')';
+  $('grid').innerHTML='<table><thead><tr><th>ID / Hora</th><th>Loja / Técnico</th><th>Categoria</th><th>Descrição</th><th>Status</th></tr></thead><tbody>'+vistos.map(({x,c})=>'<tr><td>'+esc(c.id)+'<small>'+esc(c.hora)+'</small></td><td><b>'+esc(x.loja)+'</b><small>'+esc(x.tecnico)+'</small></td><td>'+esc(c.cat)+'</td><td style="white-space:normal;min-width:220px">'+esc(c.desc)+'</td><td><em class="'+(c.status==='Resolvido em loja'?'s3':'s2')+'">'+esc(c.status)+'</em></td></tr>').join('')+'</tbody></table>';
   return;
  }
  $('title').textContent='Operação ao vivo (Coordenação)';
