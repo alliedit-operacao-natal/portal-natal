@@ -4,6 +4,8 @@ const url='https://kkhzmywtuluacnrtkxue.supabase.co',apikey='sb_publishable_dcVZ
 const sessionKey='natal.auth.v1',clientKey='natal.cliente.v1',techKey='natal.tecnico.v1',C=SephoraCore
 const uuidRe=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 let reportData=null
+const INTERVALO_MINIMO=60000,INTERVALO_OCULTO=120000,INTERVALO_SEGURANCA=300000
+let ultimaCarga=0,ultimaMarca=null,semVersao=false
 let auth,clientAuth=null,clientLinkInfo=null,role,staff=[],qr={},shifts=[],access=null,chain=Promise.resolve(),busy=0,failed=false
 const read=()=>{try{return JSON.parse(localStorage.getItem(sessionKey)||'null')}catch{return null}}
 const readSession=k=>{try{return JSON.parse(sessionStorage.getItem(k)||'null')}catch{return null}}
@@ -285,15 +287,32 @@ window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),stor
  },
  async refresh(){if(busy||failed)return null
  if(role==='cliente'&&!clientAuth)return null
+ // Economia de trafego: so baixa os dados completos quando necessario.
+ const oculta=typeof document!=='undefined'&&document.hidden
+ if(oculta&&role!=='tecnico')return null
+ const idade=Date.now()-ultimaCarga
+ if(oculta&&idade<INTERVALO_OCULTO)return null
+ if(idade<INTERVALO_MINIMO)return null
+ let marca=null
+ if(!semVersao&&role!=='cliente'&&(role!=='tecnico'||access?.chave)){
+  try{marca=await rpc('versao',{chave:role==='tecnico'?access.chave:null})}
+  catch(e){if(/natal_versao/.test(e.message))semVersao=true}
+ }
+ if(marca){
+  if(marca===ultimaMarca&&idade<INTERVALO_SEGURANCA)return null
+ }
+ if(busy||failed)return null
  if(role==='tecnico'){
   if(!access?.chave)return null
   const s=await rpc('tecnico_sessao',{chave:access.chave})
   if(busy||failed)return null
+  ultimaCarga=Date.now();ultimaMarca=marca
   shifts=s.turno?[s.turno]:[]
   return shifts
  }
  const res=role==='cliente'?await rpc('cliente',{chave:clientAuth.chave,sessao:clientAuth.sessao}):await admin('ler')
  if(busy||failed)return null
+ ultimaCarga=Date.now();ultimaMarca=marca
  if(role==='cliente')shifts=res;else hydrate(res)
  return shifts},
  saveQR(q){admin('qr',q).catch(e=>status('QR não salvo. '+e.message,true))}

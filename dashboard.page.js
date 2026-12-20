@@ -578,7 +578,7 @@ async function refresh(manual){
 }
 $('bImp').onclick=()=>refresh(true)
 const first=Cloud.report();drawReport(first);prior=JSON.stringify([first.lojas,first.acionamentos,first.sensr,first.hoje])
-setInterval(()=>{if(!document.hidden&&!$('modal').childElementCount&&!document.activeElement.matches('input,select'))refresh(false)},30000)
+setInterval(()=>{if(!document.hidden&&!$('modal').childElementCount&&!document.activeElement.matches('input,select'))refresh(false)},60000)
 })();
 
 });
