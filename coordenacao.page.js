@@ -231,6 +231,9 @@ function draw(){
  if(page===3){
   $('title').textContent='Chamados das Lojas';
   const all=[];data.forEach((x,i)=>(x.chamados||[]).forEach(c=>all.push({x,i,c})));
+  // Mais recentes primeiro; horario anterior ao inicio do plantao e do dia seguinte.
+  const quando=({x,c})=>Date.parse(x.date+'T'+c.hora+':00-03:00')+(c.hora<x.hora?86400000:0)||0;
+  all.sort((a,b)=>quando(b)-quando(a));
   $('cards').innerHTML=[['Total registrados',all.length],['Aguardando Apoio SD',all.filter(o=>o.c.status!=='Resolvido em loja').length],['Resolvidos em loja',all.filter(o=>o.c.status==='Resolvido em loja').length]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
   $('count').textContent='Chamados ('+all.length+')';
   $('grid').innerHTML='<table><thead><tr><th>ID / Hora</th><th>Loja / Técnico</th><th>Categoria</th><th>Descrição</th><th>Status</th></tr></thead><tbody>'+all.map(({x,c})=>'<tr><td>'+esc(c.id)+'<small>'+esc(c.hora)+'</small></td><td><b>'+esc(x.loja)+'</b><small>'+esc(x.tecnico)+'</small></td><td>'+esc(c.cat)+'</td><td style="white-space:normal;min-width:220px">'+esc(c.desc)+'</td><td><em class="'+(c.status==='Resolvido em loja'?'s3':'s2')+'">'+esc(c.status)+'</em></td></tr>').join('')+'</tbody></table>';

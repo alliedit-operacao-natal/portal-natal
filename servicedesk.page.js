@@ -151,6 +151,9 @@ function draw(){
  if(page===2){
   $('title').textContent='Chamados Registrados nas Lojas';
   const all=[];data.forEach((x,i)=>(x.chamados||[]).forEach(c=>all.push({x,i,c})));
+  // Mais recentes primeiro; horario anterior ao inicio do plantao e do dia seguinte.
+  const quando=({x,c})=>Date.parse(x.date+'T'+c.hora+':00-03:00')+(c.hora<x.hora?86400000:0)||0;
+  all.sort((a,b)=>quando(b)-quando(a));
   const open=all.filter(o=>o.c.status!=='Resolvido em loja'),res=all.filter(o=>o.c.status==='Resolvido em loja');
   $('cards').innerHTML=[['Total registrados',all.length],['Aguardando Apoio SD',open.length],['Resolvidos em loja',res.length]].map(([t,n],i)=>'<button class="'+(f===i-1?'on':'')+'" data-f="'+(i-1)+'">'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
   $('cards').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});
