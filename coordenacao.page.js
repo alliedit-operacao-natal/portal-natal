@@ -113,7 +113,7 @@ function draw(){
   $('title').textContent='Lista de presença · Lojas com técnico';
   const dtHoje=today(),dtBr=dtHoje.split('-').reverse().join('/');
   const byStore=new Map();
-  C.directory().forEach(t=>{
+  C.directory().filter(t=>!window.Cloud?.testes?.().has(t.id)).forEach(t=>{
    const st=C.storeLabel(t.store||'')||t.store;
    if(!st)return;
    if(!byStore.has(st))byStore.set(st,[]);

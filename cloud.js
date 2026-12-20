@@ -4,6 +4,7 @@ const url='https://kkhzmywtuluacnrtkxue.supabase.co',apikey='sb_publishable_dcVZ
 const sessionKey='natal.auth.v1',clientKey='natal.cliente.v1',techKey='natal.tecnico.v1',C=SephoraCore
 const uuidRe=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 let reportData=null
+let testes=new Set()
 const INTERVALO_MINIMO=60000,INTERVALO_OCULTO=120000,INTERVALO_SEGURANCA=300000
 let ultimaCarga=0,ultimaMarca=null,semVersao=false
 let auth,clientAuth=null,clientLinkInfo=null,role,staff=[],qr={},shifts=[],access=null,chain=Promise.resolve(),busy=0,failed=false
@@ -28,7 +29,7 @@ async function rpc(fn,args){
 }
 const admin=(acao,pacote={})=>rpc('admin',{acao,pacote})
 function hydrate(res){
- staff=res.rows; shifts=res.visitas; clientLinkInfo=res.clienteLink||null
+ staff=res.rows; shifts=res.visitas.filter(v=>!v.isTestShift); clientLinkInfo=res.clienteLink||null
  C.baseStores.splice(0,C.baseStores.length,...res.stores)
  qr=Object.fromEntries(res.qr.map(q=>[C.norm(q.store),q]))
 }
@@ -246,7 +247,7 @@ async function start(profile,render){
   if(!auth)return login()
   try{
    if(role==='dashboard')reportData=await rpc('dashboard',{})
-   else hydrate(await lerGestao())
+   else{try{testes=new Set(await rpc('testes',{}))}catch{}hydrate(await lerGestao())}
   }catch(e){auth=null;return login(e.message)}
   if(role==='dashboard')action('Voltar à Coordenação',()=>location.href='coordenacao.html')
   action('Sair',logout)
@@ -291,7 +292,7 @@ function save(data,before){
  }
 }
 window.addEventListener('beforeunload',e=>{if(busy||failed){e.preventDefault();e.returnValue=true}})
-window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,load:()=>shifts,
+window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,testes:()=>testes,load:()=>shifts,
  techProfile:()=>access?{id:access.id,usuario:access.usuario,nome:access.nome,loja:access.loja}:null,
  clientLink:()=>clientLinkInfo,
  async check(nome,loja,leitura){
@@ -331,6 +332,12 @@ window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),stor
  ultimaCarga=Date.now();ultimaMarca=marca
  if(role==='cliente')shifts=res;else hydrate(res)
  return shifts},
+ async reabrir(){
+  if(!access?.chave)throw Error('Sessão do técnico não encontrada. Entre novamente.')
+  const turno=await rpc('reabrir',{chave:access.chave})
+  ultimaCarga=0;ultimaMarca=null;shifts=turno?[turno]:[]
+  return shifts
+ },
  saveQR(q){admin('qr',q).catch(e=>status('QR não salvo. '+e.message,true))}
 }
 })();

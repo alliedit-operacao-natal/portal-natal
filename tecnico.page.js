@@ -397,7 +397,14 @@ function techCheckout(i){
  const responsavel=($('tRespNome').value||'').trim(),cargo=($('tRespCargo').value||'').trim();
  if(!previewMode&&(!responsavel||!cargo))return alert('Informe o nome e o cargo do responsável da loja.');
  const series={};$('techView').querySelectorAll('[data-serie]').forEach(e=>{if(e.value.trim())series[e.dataset.serie]=e.value.trim()});
- conferirRat({...x,s:3,saida:new Date(now).toISOString(),report:{resumo,pendencias,responsavel,cargo,series}});
+ conferirRat({...x,s:3,saida:x.saidaOriginal||new Date(now).toISOString(),report:{resumo,pendencias,responsavel,cargo,series}});
+}
+async function reabrirExpediente(i){
+ const x=data[i];if(!x)return;
+ if(previewMode){x.saidaOriginal=x.saidaOriginal||x.saida;x.s=2;delete x.saida;draw();return}
+ if(!confirm('Reabrir o expediente para completar a RAT?'))return;
+ try{data=await Cloud.reabrir();snapshot=JSON.stringify(data);draw()}
+ catch(e){alert('Não foi possível reabrir. '+e.message)}
 }
 function campoAssinatura(id){
  const c=$(id),g=c.getContext&&c.getContext('2d');let desenhando=false;c.assinado=false;
@@ -480,7 +487,8 @@ function draw(){
   html+='<div class="t-kpis"><div class="t-kpi"><small>Chamados</small><b>'+calls.length+'</b></div></div>'+
    '<section class="t-card t-done"><div class="ch"><span class="mark ok"></span><h2>Atendimento encerrado · '+esc(x.loja)+'</h2><span class="note">'+esc(x.id)+'</span></div>'+
    (x.report?'<p><b>Resumo</b><br>'+esc(x.report.resumo).replaceAll('\n','<br>')+'</p><p><b>Pendências</b><br>'+esc(x.report.pendencias)+'</p>':'')+
-   ((isTest||previewMode)?'<button type="button" class="dark t-btn" id="btnNewShift">Reiniciar simulação</button>':'')+'</section>';
+   '<button type="button" class="dark t-btn" id="btnReabrir">Reabrir expediente e gerar a RAT</button>'+
+    ((isTest||previewMode)?'<button type="button" class="dark t-btn" id="btnNewShift">Reiniciar simulação</button>':'')+'</section>';
  }else{
   const calls=x.chamados||[],resolved=calls.filter(c=>c.status==='Resolvido em loja').length;
   html+='<div class="t-kpis"><div class="t-kpi"><small>Chamados</small><b>'+resolved+'/'+calls.length+'</b></div></div>'+
@@ -520,7 +528,10 @@ function draw(){
  if($('btnAutoSum'))$('btnAutoSum').onclick=()=>buildAutoSummary(idx);
  if($('btnNoPend'))$('btnNoPend').onclick=()=>{$('tPending').value='Nenhuma pendência.'};
  if($('tCloseBox'))$('tCloseBox').ontoggle=()=>{if($('tCloseBox').open&&!$('tSummary').value)buildAutoSummary(idx)};
+ const anterior=idx>=0&&data[idx].s===2?data[idx].report:null;
+ if(anterior&&$('tSummary')){$('tSummary').value=anterior.resumo||'';$('tPending').value=anterior.pendencias||'';$('tRespNome').value=anterior.responsavel||'';$('tRespCargo').value=anterior.cargo||''}
  if($('tCheckoutForm'))$('tCheckoutForm').onsubmit=e=>{e.preventDefault();techCheckout(idx)};
+ if($('btnReabrir'))$('btnReabrir').onclick=()=>reabrirExpediente(idx);
  if($('btnNewShift'))$('btnNewShift').onclick=()=>{if(previewMode)data=[];newShiftMode=true;techGps='';pendingPhoto=null;draw()};
  view.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>resolveStoreCall(idx,b.dataset.res));
 }
