@@ -335,13 +335,13 @@ function contactBtns(x,d,compact){
 const csvCell=v=>'"'+String(v??'').replaceAll('"','""').replace(/\r?\n/g,' ')+'"';
 function buildDailyCsv(data,now=Date.now(),sanitizeClient=false){
  const head=sanitizeClient
-  ?['Data','Codigo_Plantao','Loja','Tecnico','QR_Entrada','Checkpoints_OK','Chamados_Total','Chamados_Resolvidos','Status','Resumo_Final']
+  ?['Data','Codigo_Plantao','Loja','Tecnico','QR_Entrada','Chamados_Total','Chamados_Resolvidos','Status','Resumo_Final']
   :['Data','Codigo_Plantao','Ticket_Sensr','Loja','Tecnico','Substituicoes','Janela_Prevista','Checkin_Real','QR_Entrada','Checkout_Real','Horas_Atendimento','Checkpoints_OK','Checkpoints_Falhos','Chamados_Total','Chamados_Resolvidos','Chamados_Pendentes_SD','Excecoes_Auditoria','Status','Resumo_Final'];
  const lines=[head.join(';')];
  data.forEach(x=>{
   const d=shiftDiag(x,now),h=shiftHours(x,now),calls=x.chamados||[],resCount=calls.filter(c=>c.status==='Resolvido em loja').length;
   if(sanitizeClient){
-   lines.push([x.date,x.id,x.loja,x.tecnico,x.qrCheckin?'SIM':'NAO',d.doneCp.length,calls.length,resCount,d.label,x.report?.resumo||''].map(csvCell).join(';'));
+   lines.push([x.date,x.id,x.loja,x.tecnico,x.qrCheckin?'SIM':'NAO',calls.length,resCount,d.label,x.report?.resumo||''].map(csvCell).join(';'));
   }else{
    const os=data.find(v=>v.id===x.id&&v.outbox?.some(e=>e.evento==='chamado.criado'&&e.canal==='email'));
    const subs=(x.replacements||[]).map(s=>s.de+'->'+s.para+' ('+s.motivo+')').join(' | ');

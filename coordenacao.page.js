@@ -167,7 +167,7 @@ function draw(){
    ...(presRows.filter(r=>r.ok).map(r=>'• '+r.store+' — '+r.chosen.x.tecnico+' (entrada '+fmtHm(Date.parse(r.chosen.x.entrada))+(r.done?' · encerrado':'')+')')||['Nenhum'])
   ].join('\n');
   $('grid').innerHTML='<div style="padding:12px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FAFAFA"><span><b>'+dtBr+'</b> · <em class="s3">'+okCount+' OK</em> <em class="'+(missCount?'s2':'s0')+'">'+missCount+' faltando</em> · atualizado às '+fmtHm(now)+' (UTC−3)</span><button type="button" id="copyPres" class="sd-tool" style="margin-left:auto">📋 Copiar lista de presença</button></div>'+
-   '<table><thead><tr><th>Loja</th><th>Técnico(s) escalado(s)</th><th>Entrada / Saída</th><th>Checkpoints</th><th>Presença</th><th>Ações</th></tr></thead><tbody>'+
+   '<table><thead><tr><th>Loja</th><th>Técnico(s) escalado(s)</th><th>Entrada / Saída</th><th>Presença</th><th>Ações</th></tr></thead><tbody>'+
    rows.map(r=>{
     const techList=r.techs.map(t=>{
      const isActiveTech=r.chosen&&norm(r.chosen.x.tecnico)===norm(t.name);
@@ -176,12 +176,11 @@ function draw(){
     const horario=r.chosen
      ?'<b>'+fmtHm(Date.parse(r.chosen.x.entrada))+'</b>'+(r.chosen.x.saida?' / '+fmtHm(Date.parse(r.chosen.x.saida)):' / prev. '+esc(r.chosen.x.end||'—'))
      :'—';
-    const cps=r.chosen?(r.d.doneCp.length+' confirm.'+(r.d.failedCp.length?'<small style="color:var(--red);font-weight:700">'+r.d.failedCp.length+' falha</small>':'')):'—';
     const badge=r.ok?'<em class="'+(r.statusLabel==='OK · Em loja'?'s4':'s3')+'">✓ '+esc(r.statusLabel)+'</em>':'<em class="s2">✕ Faltando</em>';
     const acoes=r.ok
      ?((r.d.canSendCp?'<button type="button" class="act-cp" data-cp="'+r.chosen.i+'">⚡ Checkpoint</button>':'')+'<button type="button" data-det="'+r.chosen.i+'">Gerenciar</button>')
      :(contactMissing(r.techs)||'<small style="color:var(--muted)">Sem telefone</small>');
-    return '<tr><td><b>'+esc(r.store)+'</b>'+(r.chosen?'<small>'+esc(r.chosen.x.id)+'</small>':'')+'</td><td style="white-space:normal;min-width:210px">'+techList+'</td><td>'+horario+'</td><td>'+cps+'</td><td>'+badge+'</td><td>'+acoes+'</td></tr>';
+    return '<tr><td><b>'+esc(r.store)+'</b>'+(r.chosen?'<small>'+esc(r.chosen.x.id)+'</small>':'')+'</td><td style="white-space:normal;min-width:210px">'+techList+'</td><td>'+horario+'</td><td>'+badge+'</td><td>'+acoes+'</td></tr>';
    }).join('')+
    '</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Nenhuma loja encontrada neste filtro.</p>':'');
   $('copyPres').onclick=async()=>{try{await navigator.clipboard.writeText(copyTxt);sdNotice='Lista de presença copiada!';draw()}catch{prompt('Copie a lista de presença:',copyTxt)}};
@@ -244,7 +243,7 @@ function draw(){
  $('cards').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});
  const rows=en.filter(({d})=>f<0||(f===0&&isIn(d))||(f===1&&isLA(d))||(f===2&&isCp(d))||(f===3&&d.kind==='done'));
  $('count').textContent='Plantões ('+rows.length+')';
- $('grid').innerHTML='<table><thead><tr><th>Loja / Plantão</th><th>Técnico</th><th>Entrada / Janela</th><th>Checkpoints QR</th><th>Chamados</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'<br>'+C.contactBtns(x,d,true)+'</td><td>'+(x.entrada?'<b>'+fmtHm(Date.parse(x.entrada))+'</b>':'Prev. '+esc(x.hora))+'<small>'+esc(x.hora)+' – '+esc(x.end||'—')+'</small></td><td>'+d.doneCp.length+' confirm.'+(d.failedCp.length?'<small style="color:var(--red);font-weight:700">'+d.failedCp.length+' falha</small>':'')+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td>'+(d.canSendCp?'<button type="button" class="act-cp" data-cp="'+i+'">⚡ Checkpoint</button>':'')+'<button type="button" data-det="'+i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
+ $('grid').innerHTML='<table><thead><tr><th>Loja / Plantão</th><th>Técnico</th><th>Entrada / Janela</th><th>Chamados</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'<br>'+C.contactBtns(x,d,true)+'</td><td>'+(x.entrada?'<b>'+fmtHm(Date.parse(x.entrada))+'</b>':'Prev. '+esc(x.hora))+'<small>'+esc(x.hora)+' – '+esc(x.end||'—')+'</small></td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td>'+(d.canSendCp?'<button type="button" class="act-cp" data-cp="'+i+'">⚡ Checkpoint</button>':'')+'<button type="button" data-det="'+i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
  $('grid').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>sendManualCheckpoint(+b.dataset.cp,false));
  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
 }

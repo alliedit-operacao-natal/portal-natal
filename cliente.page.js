@@ -48,7 +48,7 @@ function draw(){
  const rows=en.filter(o=>f<0||(f===0&&isPresent(o.d))||(f===1&&isAtt(o.d))||(f===2&&(o.x.chamados||[]).length>0)||(f===3&&o.d.kind==='done'));
  $('count').textContent='Lojas ('+rows.length+')';
  $('grid').innerHTML='<table><thead><tr><th>Loja</th><th>Técnico</th><th>Presença Validada</th><th>Chamados</th><th>Status</th><th></th></tr></thead><tbody>'+
-  rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'</td><td>'+d.doneCp.length+' checkpoint(s)'+(x.qrCheckin?'<small style="color:var(--green)">✓ Entrada confirmada</small>':'')+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td><button type="button" data-det="'+i+'">Resumo ›</button></td></tr>').join('')+
+  rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'</td><td>'+(x.qrCheckin?'<small style="color:var(--green)">✓ Entrada confirmada</small>':'—')+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td><button type="button" data-det="'+i+'">Resumo ›</button></td></tr>').join('')+
   '</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Nenhuma loja encontrada.</p>':'');
  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
 }
@@ -56,19 +56,18 @@ function openDetail(i){
  const x=data[i],d=C.shiftDiag(x,Date.now()),h=C.shiftHours(x,Date.now());
  box.className='';
  box.innerHTML=closeBtn+'<h2>'+esc(x.loja)+'</h2><p>'+esc(x.tecnico)+' · <em class="'+d.pill+'">'+esc(d.label)+'</em></p>'+
-  '<p><b>Checkpoints confirmados:</b> '+d.doneCp.length+'</p>'+
   (x.chamados?.length?'<h3>Atendimentos na loja ('+x.chamados.length+')</h3>'+x.chamados.map(c=>'<p><b>'+esc(c.hora)+' · '+esc(c.cat)+(c.equip?' ('+esc(c.equip)+')':'')+'</b><br>'+esc(c.desc)+'<br><small>'+esc(c.status==='Resolvido em loja'?'Resolvido':'Em tratamento')+'</small></p>').join(''):'')+
   (x.report?'<h3>Relatório de fechamento</h3><p>'+esc(x.report.resumo)+'<br><small>Pendências: '+esc(x.report.pendencias)+'</small></p>':'');
  box.showModal();
 }
 function openReport(){
- const now=Date.now();let pres=0,net=0,cp=0,calls=0;
- const rows=data.map(x=>{const d=C.shiftDiag(x,now),h=C.shiftHours(x,now);if(x.entrada)pres++;net+=h.netMin;cp+=d.doneCp.length;calls+=(x.chamados||[]).length;return {x,d,h}});
+ const now=Date.now();let pres=0,net=0,calls=0;
+ const rows=data.map(x=>{const d=C.shiftDiag(x,now),h=C.shiftHours(x,now);if(x.entrada)pres++;net+=h.netMin;calls+=(x.chamados||[]).length;return {x,d,h}});
  box.className='wide';
  box.innerHTML=closeBtn+'<div class="rep-head"><div><div class="rep-brand">SEPHORA · RELATÓRIO EXECUTIVO</div><h2 style="margin:2px 0 0">Cobertura Técnica Diária</h2></div><small>Data: '+esc(today().split('-').reverse().join('/'))+' · '+fmtHm(now)+' (UTC−3)</small></div>'+
-  '<div class="rep-kpis"><div class="rep-kpi"><small>Presença</small><b>'+pres+'/'+data.length+'</b></div><div class="rep-kpi ok"><small>Checkpoints</small><b>'+cp+'</b></div><div class="rep-kpi"><small>Chamados</small><b>'+calls+'</b></div></div>'+
-  '<div class="rep-tbl-wrap"><table><thead><tr><th>Loja</th><th>Técnico</th><th>Checkpoints</th><th>Chamados</th><th>Status</th></tr></thead><tbody>'+
-  rows.map(({x,d,h})=>'<tr><td><b>'+esc(x.loja)+'</b></td><td>'+esc(x.tecnico)+'</td><td>'+d.doneCp.length+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td></tr>').join('')+
+  '<div class="rep-kpis"><div class="rep-kpi"><small>Presença</small><b>'+pres+'/'+data.length+'</b></div><div class="rep-kpi"><small>Chamados</small><b>'+calls+'</b></div></div>'+
+  '<div class="rep-tbl-wrap"><table><thead><tr><th>Loja</th><th>Técnico</th><th>Chamados</th><th>Status</th></tr></thead><tbody>'+
+  rows.map(({x,d,h})=>'<tr><td><b>'+esc(x.loja)+'</b></td><td>'+esc(x.tecnico)+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td></tr>').join('')+
   '</tbody></table></div><div class="t-sub no-print" style="margin:14px 0 0"><button type="button" class="dark" data-print>Imprimir / Salvar PDF</button><button type="button" id="repCsvBtn">⬇ Exportar CSV</button></div>';
  box.showModal();
  $('repCsvBtn').onclick=()=>C.downloadCsv(C.buildDailyCsv(data,Date.now(),true),'cobertura-sephora');
