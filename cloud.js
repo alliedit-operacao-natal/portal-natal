@@ -32,6 +32,22 @@ function hydrate(res){
  C.baseStores.splice(0,C.baseStores.length,...res.stores)
  qr=Object.fromEntries(res.qr.map(q=>[C.norm(q.store),q]))
 }
+// Gestao: baixa so as visitas e cadastros que mudaram (015_delta.sql).
+let cache={visitas:new Map(),base:null,marcaBase:null},semDelta=false
+async function lerGestao(){
+ if(!semDelta){
+  try{
+   const conhecidas=Object.fromEntries([...cache.visitas].map(([id,v])=>[id,v.marca]))
+   const r=await rpc('delta',{conhecidas,marca_base:cache.marcaBase})
+   const base=r.base||cache.base
+   const visitas=new Map(r.ordem.map(([id,marca])=>[id,{marca,dados:r.mudadas[id]??cache.visitas.get(id)?.dados}]))
+   if(!base||[...visitas.values()].some(v=>!v.dados))throw Error('Carga incompleta. Recarregue a página.')
+   cache={visitas,base,marcaBase:r.marcaBase}
+   return structuredClone({...base,visitas:[...visitas.values()].map(v=>v.dados)})
+  }catch(e){if(!/natal_delta/.test(e.message))throw e;semDelta=true}
+ }
+ return admin('ler')
+}
 function status(text,bad=false){
  const el=document.getElementById('syncState')
  el.textContent=text;el.style.color=bad?'#b00020':'#225f48'
@@ -230,7 +246,7 @@ async function start(profile,render){
   if(!auth)return login()
   try{
    if(role==='dashboard')reportData=await rpc('dashboard',{})
-   else hydrate(await admin('ler'))
+   else hydrate(await lerGestao())
   }catch(e){auth=null;return login(e.message)}
   if(role==='dashboard')action('Voltar à Coordenação',()=>location.href='coordenacao.html')
   action('Sair',logout)
@@ -310,7 +326,7 @@ window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),stor
   shifts=s.turno?[s.turno]:[]
   return shifts
  }
- const res=role==='cliente'?await rpc('cliente',{chave:clientAuth.chave,sessao:clientAuth.sessao}):await admin('ler')
+ const res=role==='cliente'?await rpc('cliente',{chave:clientAuth.chave,sessao:clientAuth.sessao}):await lerGestao()
  if(busy||failed)return null
  ultimaCarga=Date.now();ultimaMarca=marca
  if(role==='cliente')shifts=res;else hydrate(res)
