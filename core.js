@@ -255,17 +255,11 @@ function verifyStoreQr(raw,expectedStore){
 function times(x){
  let start=Date.parse(x.date+'T'+x.hora+':00-03:00'),end=Date.parse(x.date+'T'+x.end+':00-03:00');
  if(end<start)end+=86400000;
- if(Array.isArray(x.randomSlots))return {start,end,slots:x.randomSlots};
- const slots=[];
- if(x.interval>=1)for(let t=start+x.interval*60000;t<end;t+=x.interval*60000)slots.push(t);
- return {start,end,slots};
+ // Checkpoints randomicos desativados: so permanecem os ja confirmados (historico).
+ if(Array.isArray(x.randomSlots))return {start,end,slots:x.randomSlots.filter(t=>x.marks?.[t])};
+ return {start,end,slots:[]};
 }
-function makeRandomSlots(startMs,endMs){
- const slots=[];let cur=startMs+45*60000,limit=endMs-20*60000;
- if(endMs-startMs>30*60000&&cur>limit)cur=Math.round((startMs+endMs)/2);
- while(cur<=limit){slots.push(cur);cur+=(75+Math.floor(Math.random()*61))*60000}
- return slots;
-}
+function makeRandomSlots(){return []}
 function shiftDiag(x,now=Date.now()){
  const {start,end,slots}=times(x);
  const due=x.s===2?slots.filter(t=>t<=now&&!x.marks?.[t]):[];
@@ -284,7 +278,7 @@ function shiftDiag(x,now=Date.now()){
  else if(!x.entrada){kind='waiting';label='Aguardando check-in';pill='s0'}
  else if(failedCp.length){kind='cp_fail';label='Falha no checkpoint';pill='s2'}
  else if(pendingCp.length){kind='cp_wait';label='Checkpoint enviado';pill='s1'}
- const canSendCp=Boolean(x.s===2&&x.entrada&&!due.length);
+ const canSendCp=false;
  return {start,end,slots,due,failedCp,pendingCp,doneCp,onBreak,breakOver,lateMin,openCalls,fraudCount,hcFails,kind,label,pill,canSendCp};
 }
 function shiftHours(x,now=Date.now()){

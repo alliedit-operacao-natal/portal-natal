@@ -391,8 +391,7 @@ function buildAutoSummary(i){
  $('tPending').value=open.length?open.map(c=>c.id+' ('+c.cat+'): '+c.desc).join(' | '):'Nenhuma pendência.';
 }
 function techCheckout(i){
- const x=data[i],now=Date.now(),slots=x.randomSlots||C.times(x).slots;
- if(slots.some(t=>t<=now&&!x.marks?.[t]))return alert('Confirme o checkpoint randômico pendente antes de encerrar.');
+ const x=data[i],now=Date.now(),slots=C.times(x).slots;
  const resumo=$('tSummary').value.trim(),pendencias=$('tPending').value.trim();
  if(!resumo||!pendencias)return alert('Preencha o resumo e as pendências para finalizar.');
  x.s=3;x.saida=new Date(now).toISOString();x.report={resumo,pendencias};
@@ -408,8 +407,7 @@ function renderTestDock(){
   ['checkin','1. Check-in + Health'],
   ['fraudBlock','2. Bloqueio QR inválido'],
   ['qrValid','3. Leitura QR válida'],
-  ['checkpoint','4. Checkpoint QR'],
-  ['checkout','5. Chamado + Check-out']
+  ['checkout','4. Chamado + Check-out']
  ];
  const done=steps.filter(([k])=>ch[k]).length;
  return '<div class="test-dock"><div class="test-dock-hd"><strong>🧪 Link Test · Validador das Funções do Técnico</strong><span class="chip '+(done===steps.length?'':'demo')+'">'+done+'/'+steps.length+' validadas</span></div>'+
@@ -421,10 +419,8 @@ function draw(){
  const idx=currentShift(),x=idx>=0?data[idx]:null,now=Date.now(),view=$('techView');
  if(token&&!x){view.innerHTML='<section class="t-card"><h2>Acesso indisponível</h2><p>Link individual inválido ou expirado para este navegador. Solicite um novo link ao Service Desk.</p></section>';return}
  if(token&&x)techActor=x.tecnico;
- const slots=x?(x.randomSlots||C.times(x).slots):[],due=x?slots.filter(t=>t<=now&&!x.marks?.[t]):[],done=x?slots.filter(t=>!!x.marks?.[t]):[];
- const badge=!x||!x.entrada?'<em class="s0">Aguardando início</em>':x.s===3?'<em class="s3">Expediente encerrado</em>':due.length?'<em class="s2">Checkpoint pendente</em>':'<em class="s1">Em loja · '+esc(x.loja)+'</em>';
- const alertBtn=!previewMode&&x&&x.s===2?'<button type="button" id="tAlertBtn" class="t-alert-btn'+(alertsEnabled?' on':'')+'">'+(alertsEnabled?'🔔 Alertas ativos':'🔔 Ativar alertas')+'</button>':'';
- let html=(previewMode?'<div class="preview-note"><strong>Prévia Engemon IT</strong> · Simulação local. Nada será enviado ao Sensr. Ao recarregar a página, os dados serão apagados.</div>':'')+renderTestDock()+'<div class="t-bar"><div class="t-id"><small>'+(isTest?'Ambiente de teste do técnico':esc(x?.loja||techStore||'Atendimento em loja'))+'</small><strong>'+esc(techActor||'Técnico autenticado')+'</strong></div>'+alertBtn+badge+'</div>';
+ const badge=!x||!x.entrada?'<em class="s0">Aguardando início</em>':x.s===3?'<em class="s3">Expediente encerrado</em>':'<em class="s1">Em loja · '+esc(x.loja)+'</em>';
+ let html=(previewMode?'<div class="preview-note"><strong>Prévia Engemon IT</strong> · Simulação local. Nada será enviado ao Sensr. Ao recarregar a página, os dados serão apagados.</div>':'')+renderTestDock()+'<div class="t-bar"><div class="t-id"><small>'+(isTest?'Ambiente de teste do técnico':esc(x?.loja||techStore||'Atendimento em loja'))+'</small><strong>'+esc(techActor||'Técnico autenticado')+'</strong></div>'+badge+'</div>';
  if(!x||!x.entrada){
 
   html+='<section class="t-card"><div class="ch"><span class="mark"></span><h2>Check-in em loja</h2></div>'+
@@ -438,17 +434,13 @@ function draw(){
    '<button class="dark t-btn">'+(previewMode?'Avançar para o atendimento':'Escanear QR Code')+'</button></form></section>';
  }else if(x.s===3){
   const calls=x.chamados||[];
-  html+='<div class="t-kpis"><div class="t-kpi ok"><small>Checkpoints QR</small><b>'+done.length+'</b></div><div class="t-kpi"><small>Chamados</small><b>'+calls.length+'</b></div></div>'+
+  html+='<div class="t-kpis"><div class="t-kpi"><small>Chamados</small><b>'+calls.length+'</b></div></div>'+
    '<section class="t-card t-done"><div class="ch"><span class="mark ok"></span><h2>Atendimento encerrado · '+esc(x.loja)+'</h2><span class="note">'+esc(x.id)+'</span></div>'+
    (x.report?'<p><b>Resumo</b><br>'+esc(x.report.resumo).replaceAll('\n','<br>')+'</p><p><b>Pendências</b><br>'+esc(x.report.pendencias)+'</p>':'')+
    ((isTest||previewMode)?'<button type="button" class="dark t-btn" id="btnNewShift">Reiniciar simulação</button>':'')+'</section>';
  }else{
   const calls=x.chamados||[],resolved=calls.filter(c=>c.status==='Resolvido em loja').length;
-  const cpBox=due.length
-   ?'<div class="cp-alert"><h3>Checkpoint Randômico Ativo · '+fmtHm(due[0])+'</h3><p>'+(15-Math.floor((now-due[0])/60000)>0?'Escaneie o <b>Ponto de validação técnica de '+esc(x.loja)+'</b>. Prazo restante: <b>'+(15-Math.floor((now-due[0])/60000))+' min</b>.':'Checkpoint solicitado há <b>'+Math.floor((now-due[0])/60000)+' min</b>. Confirme agora.')+'</p><button type="button" class="cp-btn" id="btnCpQr">'+(previewMode?'Confirmar validação simulada':'Escanear QR e Confirmar Presença')+'</button></div>'
-    :'<div class="cp-ok"><p>Nenhum checkpoint pendente agora. As solicitações de QR aparecem durante o atendimento.</p>'+(done.length?'<div class="cp-hist">'+done.map(t=>'<em class="s3">✓ QR '+fmtHm(t)+'</em>').join('')+'</div>':'<p style="color:var(--muted);font-size:12px">Nenhuma confirmação ainda neste turno.</p>')+'<div class="t-sub" style="margin:0">'+((isTest||previewMode)?'<button type="button" id="btnSimCp">⚡ Simular alerta de checkpoint (teste)</button>':'')+'</div></div>';
-  html+='<div class="t-kpis"><div class="t-kpi '+(due.length?'red':'ok')+'"><small>Checkpoints QR</small><b>'+done.length+'</b></div><div class="t-kpi"><small>Chamados</small><b>'+resolved+'/'+calls.length+'</b></div></div>'+
-   '<section class="t-card"><div class="ch"><span class="mark'+(due.length?'':' ok')+'"></span><h2>Validações por QR Code</h2><span class="note">'+esc(x.loja)+'</span></div>'+cpBox+'</section>'+
+  html+='<div class="t-kpis"><div class="t-kpi"><small>Chamados</small><b>'+resolved+'/'+calls.length+'</b></div></div>'+
    '<section class="t-card"><div class="ch"><span class="mark"></span><h2>Chamados da loja</h2><span class="note">'+calls.length+' no turno</span></div>'+
    '<form id="tCallForm"><div class="t-row"><label>Categoria<select id="tCat">'+techCats.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Equipamento / Caixa<input id="tEquip" maxlength="60" placeholder="Ex.: PDV 02, Mobile 51"></label></div>'+
    '<label>Descrição do atendimento<textarea id="tDesc" rows="2" maxlength="1000" required placeholder="O que ocorreu e qual foi a solução aplicada"></textarea></label>'+
@@ -457,7 +449,7 @@ function draw(){
    '<div id="tPhotoPreview" class="photo-box"></div><button class="dark t-btn">Registrar chamado</button></form>'+
    (calls.length?'<ul class="call-list">'+calls.map(c=>'<li class="call-item"><div class="call-top"><b>'+esc(c.id)+' · '+esc(c.cat)+(c.equip?' · '+esc(c.equip):'')+'</b><em class="'+(c.status==='Resolvido em loja'?'s3':'s2')+' pill">'+esc(c.status)+'</em></div><p>'+esc(c.desc)+'</p>'+(c.foto?'<div class="photo-box" style="margin:8px 0 0"><img class="photo-thumb" src="'+esc(c.foto.dataUrl)+'" alt="Evidência"><div><small>Hash '+esc(c.foto.hash)+'</small>'+(c.foto.duplicate?'<br><span class="fraud-badge">⚠ Foto repetida</span>':'')+'</div></div>':'')+(c.status!=='Resolvido em loja'?'<button type="button" class="t-mini" data-res="'+esc(c.id)+'">Marcar como resolvido em loja</button>':'')+'</li>').join('')+'</ul>':'<p style="margin:12px 0 0;font-size:12.5px;color:var(--muted)">Nenhum chamado registrado ainda neste expediente.</p>')+'</section>'+
    '<section class="t-card"><details class="t-close" id="tCloseBox"><summary><span class="mark"></span>Encerramento do atendimento</summary>'+
-   '<p style="margin:0 0 10px;font-size:13px;color:var(--muted)">'+done.length+' checkpoint(s) QR · '+calls.length+' chamado(s).</p>'+
+   '<p style="margin:0 0 10px;font-size:13px;color:var(--muted)">'+calls.length+' chamado(s).</p>'+
    '<div class="t-sub"><button type="button" id="btnAutoSum">Gerar resumo pelos chamados</button><button type="button" id="btnNoPend">Sem pendências</button></div>'+
    '<form id="tCheckoutForm"><label>Resumo do atendimento<textarea id="tSummary" rows="3" required placeholder="Síntese das atividades realizadas"></textarea></label>'+
    '<label>Pendências<textarea id="tPending" rows="2" required placeholder="Descreva pendências ou clique em Sem pendências"></textarea></label>'+
@@ -531,7 +523,7 @@ setInterval(async()=>{
  const idx=currentShift();
  if(idx>=0&&data[idx].s===2){
   const now=Date.now();
-  (data[idx].randomSlots||[]).forEach(t=>{if(t<=now&&!data[idx].marks?.[t])notifyCheckpoint(data[idx],t)});
+  C.times(data[idx]).slots.forEach(t=>{if(t<=now&&!data[idx].marks?.[t])notifyCheckpoint(data[idx],t)});
   if(!box.open&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))draw();
  }
 },30000);

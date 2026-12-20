@@ -103,7 +103,7 @@ function draw(){
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
  $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===2&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
  $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(PAGES[+b.dataset.pg]==='Dashboard'){location.href='dashboard.html';return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
- $('sdRand').hidden=page!==0;$('sdAll').hidden=page!==0;$('sdCsv').hidden=page===1||page>3;$('sdRep').hidden=page===1||page>3;$('add').hidden=page!==4;
+ $('sdRand').hidden=true;$('sdAll').hidden=true;$('sdCsv').hidden=page===1||page>3;$('sdRep').hidden=page===1||page>3;$('add').hidden=page!==4;
  $('sdBanner').hidden=!sdNotice;
  if(sdNotice){$('sdBanner').innerHTML='<div class="sd-ok-bar"><span>✓ '+esc(sdNotice)+'</span><button type="button" id="clsNot">Fechar</button></div>';$('clsNot').onclick=()=>{sdNotice='';draw()}}
 

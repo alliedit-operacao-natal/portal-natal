@@ -120,7 +120,7 @@ function draw(){
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
  $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===1&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
  $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{page=+b.dataset.pg;f=-1;$('q').value='';draw()});
- $('sdRand').hidden=page!==0;$('sdAll').hidden=page!==0;$('sdCsv').hidden=page>2;$('sdRep').hidden=page>2;$('add').hidden=page!==0;
+ $('sdRand').hidden=true;$('sdAll').hidden=true;$('sdCsv').hidden=page>2;$('sdRep').hidden=page>2;$('add').hidden=page!==0;
  const parts=[];
  if(sdNotice)parts.push('<div class="sd-ok-bar"><span>✓ '+esc(sdNotice)+'</span><button type="button" id="clsNot">Fechar</button></div>');
  if(page===0&&alerts.length)parts.push('<div class="sd-alert-bar"><b>⚠ '+alerts.length+' alerta(s) ativo(s)</b><button type="button" id="goAl">Ver alertas ('+alerts.length+') ›</button></div>');
