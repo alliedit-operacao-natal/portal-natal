@@ -196,7 +196,7 @@ async function start(profile,render){
  role=profile
  const panel=document.querySelector('.app')
  panel.hidden=true
- document.body.insertAdjacentHTML('afterbegin','<div id="cloudBar" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;padding:10px;background:white;font-size:13px"><strong id="syncState" role="status">Conectando ao Supabase…</strong></div>')
+ document.body.insertAdjacentHTML('afterbegin','<div id="cloudBar" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;padding:10px;background:white;font-size:13px"><strong id="syncState" role="status">'+(profile==='tecnico'||profile==='cliente'?'Conectando…':'Conectando ao Supabase…')+'</strong></div>')
  try{
  if(role==='cliente'){
   const hashKey=extractUuid(location.hash.slice(1))
@@ -287,7 +287,7 @@ function save(data,before){
    if(failed)return
    copy._rev=x._rev||0
    x._rev=await rpc('salvar',{x:copy,chave:secret?.chave||null,leitura:secret?.leitura||null})
-   status('Salvo no Supabase')
+   status(role==='tecnico'?'Salvo · conectado como '+(access?.usuario||''):'Salvo no Supabase')
   }).catch(e=>{failed=true;status('Não salvo. '+e.message,true);alert('Falha ao salvar. '+e.message+' Recarregue antes de continuar.')}).finally(()=>busy--)
  }
 }
