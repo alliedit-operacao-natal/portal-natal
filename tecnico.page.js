@@ -386,18 +386,61 @@ function resolveStoreCall(i,cid){
 }
 function buildAutoSummary(i){
  const x=data[i],list=x.chamados||[];
- $('tSummary').value=list.length?list.map(c=>c.id+' · '+c.cat+(c.equip?' · '+c.equip:'')+': '+c.desc+' ['+c.status+']').join('\n'):'Plantão presencial na loja '+x.loja+' sem ocorrências críticas.';
+ $('tSummary').value=list.length?list.map(c=>c.cat+(c.equip?' ('+c.equip+')':'')+': '+String(c.desc).replace(/[.\s]+$/,'')+'. '+(c.status==='Resolvido em loja'?'Resolvido em loja.':'Aguardando apoio do Service Desk.')).join('\n'):'Plantão presencial na loja '+x.loja+' sem ocorrências críticas.';
  const open=list.filter(c=>c.status!=='Resolvido em loja');
  $('tPending').value=open.length?open.map(c=>c.id+' ('+c.cat+'): '+c.desc).join(' | '):'Nenhuma pendência.';
 }
 function techCheckout(i){
- const x=data[i],now=Date.now(),slots=C.times(x).slots;
+ const x=data[i],now=Date.now();
  const resumo=$('tSummary').value.trim(),pendencias=$('tPending').value.trim();
  if(!resumo||!pendencias)return alert('Preencha o resumo e as pendências para finalizar.');
- x.s=3;x.saida=new Date(now).toISOString();x.report={resumo,pendencias};
- if(!previewMode)C.queueEvent(x,'relatorio.finalizado',x.visit+'-final',{assunto:'Relatório técnico | '+x.id+' | '+x.loja,relatorio:x.report,checkpoints:slots.map(t=>({previsto:new Date(t).toISOString(),registro:typeof x.marks?.[t]==='object'?x.marks[t].at:x.marks?.[t]||null,qr:!!x.marks?.[t]?.qr}))});
+ const responsavel=($('tRespNome').value||'').trim(),cargo=($('tRespCargo').value||'').trim();
+ if(!previewMode&&(!responsavel||!cargo))return alert('Informe o nome e o cargo do responsável da loja.');
+ const series={};$('techView').querySelectorAll('[data-serie]').forEach(e=>{if(e.value.trim())series[e.dataset.serie]=e.value.trim()});
+ conferirRat({...x,s:3,saida:new Date(now).toISOString(),report:{resumo,pendencias,responsavel,cargo,series}});
+}
+function campoAssinatura(id){
+ const c=$(id),g=c.getContext&&c.getContext('2d');let desenhando=false;c.assinado=false;
+ if(!g)return c;
+ const ponto=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+ g.lineWidth=2.5;g.lineCap='round';g.strokeStyle='#000';
+ c.onpointerdown=e=>{e.preventDefault();desenhando=true;c.setPointerCapture(e.pointerId);g.beginPath();g.moveTo(...ponto(e))};
+ c.onpointermove=e=>{if(!desenhando)return;g.lineTo(...ponto(e));g.stroke();c.assinado=true};
+ c.onpointerup=c.onpointercancel=()=>{desenhando=false};
+ c.limpar=()=>{g.clearRect(0,0,c.width,c.height);c.assinado=false};
+ return c;
+}
+function conferirRat(rascunho){
+ const quadro=(id,titulo)=>'<p style="margin:14px 0 4px;font-weight:700">'+titulo+'</p><canvas id="'+id+'" width="360" height="130" style="width:100%;max-width:420px;border:1px dashed #555;border-radius:8px;background:#fff;touch-action:none"></canvas><br><button type="button" id="'+id+'Limpar">Limpar</button>';
+ box.onclose=null;box.className='';
+ box.innerHTML=closeBtn+'<h2>Conferir a RAT</h2><p style="font-size:13px;color:var(--muted)">Mostre ao responsável da loja. Depois das duas assinaturas, confirme.</p>'+
+  '<div id="ratMoldura" style="overflow:hidden;border:1px solid var(--line)"><iframe id="ratQuadro" title="Relatório de atendimento técnico" style="width:720px;height:1060px;border:0;transform-origin:0 0;display:block"></iframe></div>'+
+  quadro('assLoja','Assinatura do responsável da loja')+quadro('assTec','Assinatura do técnico')+
+  '<div class="t-sub" style="margin:16px 0 0"><button type="button" id="ratVoltar">Voltar e corrigir</button><button type="button" id="ratOk" class="dark">Confirmar e encerrar</button></div>';
+ if(box.showModal)box.showModal();
+ const quadroRat=$('ratQuadro'),moldura=$('ratMoldura');
+ quadroRat.srcdoc=RAT.html([rascunho],[],{semCpf:true});
+ const escala=Math.min(1,(moldura.clientWidth||720)/720);
+ quadroRat.style.transform='scale('+escala+')';moldura.style.height=Math.ceil(1060*escala)+'px';
+ const loja=campoAssinatura('assLoja'),tec=campoAssinatura('assTec');
+ $('assLojaLimpar').onclick=()=>loja.limpar&&loja.limpar();$('assTecLimpar').onclick=()=>tec.limpar&&tec.limpar();
+ $('ratVoltar').onclick=()=>box.close();
+ $('ratOk').onclick=()=>{
+  if(!previewMode&&(!loja.assinado||!tec.assinado))return alert('Faltam as assinaturas do responsável da loja e do técnico.');
+  if(loja.assinado)rascunho.report.assinaturaLoja=loja.toDataURL('image/png');
+  if(tec.assinado)rascunho.report.assinaturaTecnico=tec.toDataURL('image/png');
+  if(box.close)box.close();
+  finalizarAtendimento(rascunho);
+ };
+}
+function finalizarAtendimento(rascunho){
+ const x=data.find(v=>v.visit?v.visit===rascunho.visit:v.id===rascunho.id);if(!x||x.s===3)return;
+ x.s=3;x.saida=rascunho.saida;x.report=rascunho.report;
+ const slots=C.times(x).slots,{resumo,pendencias,responsavel,cargo}=x.report;
+ // o evento leva o texto do relatório, sem as imagens de assinatura
+ if(!previewMode)C.queueEvent(x,'relatorio.finalizado',x.visit+'-final',{assunto:'Relatório técnico | '+x.id+' | '+x.loja,relatorio:{resumo,pendencias,responsavel,cargo},checkpoints:slots.map(t=>({previsto:new Date(t).toISOString(),registro:typeof x.marks?.[t]==='object'?x.marks[t].at:x.marks?.[t]||null,qr:!!x.marks?.[t]?.qr}))});
  if(!previewMode)C.replyDraft(data,x,x.outbox.find(e=>e.evento==='relatorio.finalizado'));
- x.log.unshift('Expediente encerrado · '+fmtHm(now));
+ x.log.unshift('Expediente encerrado · '+fmtHm(Date.parse(x.saida)));
  markCheck('checkout');persist();draw();
 }
 function renderTestDock(){
@@ -453,7 +496,9 @@ function draw(){
    '<div class="t-sub"><button type="button" id="btnAutoSum">Gerar resumo pelos chamados</button><button type="button" id="btnNoPend">Sem pendências</button></div>'+
    '<form id="tCheckoutForm"><label>Resumo do atendimento<textarea id="tSummary" rows="3" required placeholder="Síntese das atividades realizadas"></textarea></label>'+
    '<label>Pendências<textarea id="tPending" rows="2" required placeholder="Descreva pendências ou clique em Sem pendências"></textarea></label>'+
-   '<button class="dark t-btn">Encerrar atendimento</button></form></details></section>';
+    '<div class="t-row"><label>Responsável da loja (gerente ou supervisor)<input id="tRespNome" maxlength="80" placeholder="Nome completo"></label><label>Cargo<input id="tRespCargo" maxlength="40" placeholder="Ex.: Supervisora"></label></div>'+
+   [...new Set(calls.map(c=>c.equip).filter(Boolean))].map(e=>'<label>Nº de série / patrimônio · '+esc(e)+' (opcional)<input maxlength="40" data-serie="'+esc(e)+'"></label>').join('')+
+    '<button class="dark t-btn">Conferir RAT e assinar</button></form></details></section>';
  }
  view.innerHTML=html;
  if($('btnSelfDiag'))$('btnSelfDiag').onclick=runSelfDiag;
@@ -474,6 +519,7 @@ function draw(){
  if($('tCallForm'))$('tCallForm').onsubmit=e=>{e.preventDefault();addStoreCall(idx)};
  if($('btnAutoSum'))$('btnAutoSum').onclick=()=>buildAutoSummary(idx);
  if($('btnNoPend'))$('btnNoPend').onclick=()=>{$('tPending').value='Nenhuma pendência.'};
+ if($('tCloseBox'))$('tCloseBox').ontoggle=()=>{if($('tCloseBox').open&&!$('tSummary').value)buildAutoSummary(idx)};
  if($('tCheckoutForm'))$('tCheckoutForm').onsubmit=e=>{e.preventDefault();techCheckout(idx)};
  if($('btnNewShift'))$('btnNewShift').onclick=()=>{if(previewMode)data=[];newShiftMode=true;techGps='';pendingPhoto=null;draw()};
  view.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>resolveStoreCall(idx,b.dataset.res));
@@ -483,7 +529,7 @@ const APP_VER=document.querySelector('meta[name="app-version"]')?.content||'';
 let updatePending=false,lastVerCheck=0;
 function isSafeToReload(){
  if(gpsPending||box.open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return false;
- if($('tObs')?.value.trim()||$('tDesc')?.value.trim()||$('tSummary')?.value.trim()||$('tPending')?.value.trim()||pendingPhoto)return false;
+ if($('tObs')?.value.trim()||$('tDesc')?.value.trim()||$('tSummary')?.value.trim()||$('tPending')?.value.trim()||$('tRespNome')?.value.trim()||$('tRespCargo')?.value.trim()||pendingPhoto)return false;
  return true;
 }
 function applyAutoReload(targetVer){
@@ -515,7 +561,7 @@ setInterval(async()=>{
  if(!previewMode&&!gpsPending&&!box.open&&!editing){
   try{
    const fresh=await Cloud.refresh();
-   if(fresh&&JSON.stringify(fresh)!==snapshot){data=fresh;snapshot=JSON.stringify(data)}
+   if(fresh&&JSON.stringify(fresh)!==snapshot){data=fresh;snapshot=JSON.stringify(data);if(isSafeToReload())draw()}
   }catch{}
  }
  if(updatePending)checkAppUpdate(true);
@@ -524,7 +570,6 @@ setInterval(async()=>{
  if(idx>=0&&data[idx].s===2){
   const now=Date.now();
   C.times(data[idx]).slots.forEach(t=>{if(t<=now&&!data[idx].marks?.[t])notifyCheckpoint(data[idx],t)});
-  if(!box.open&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))draw();
  }
 },30000);
 draw();

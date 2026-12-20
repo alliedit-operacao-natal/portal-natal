@@ -109,8 +109,10 @@ function openDetail(i){
   (x.fraudAlerts?.length?'<p style="color:var(--red)"><b>Alertas QR bloqueados ('+x.fraudAlerts.length+'):</b> '+esc(x.fraudAlerts[0].reason)+'</p>':'')+
   '<h3>Link do técnico</h3><p style="font-size:12px;color:var(--muted);margin:0 0 6px">Envie manualmente ao técnico (não incluir em e-mails do Sensr):</p><input readonly id="lnkOut" value="'+esc(link)+'"><button type="button" id="btnCopyLnk">Copiar link do técnico</button>'+
   (x.chamados?.length?'<h3>Chamados na loja ('+x.chamados.length+')</h3>'+x.chamados.map(c=>'<p><b>'+esc(c.id)+' · '+esc(c.hora)+' · '+esc(c.cat)+'</b><br>'+esc(c.desc)+'<br><small>'+esc(c.status)+'</small>'+(c.status!=='Resolvido em loja'?' <button type="button" data-rsd="'+esc(c.id)+'">Resolver SD</button>':'')+(c.foto?'<br><img class="photo-thumb" src="'+esc(c.foto.dataUrl)+'" alt="Evidência">':'')+'</p>').join(''):'')+
+  (RAT.concluida(x)?'<div class="sd-actions"><button type="button" class="dark" id="detRat">📄 Gerar RAT</button></div>':'')+
   '<h3>Histórico</h3>'+x.log.map(l=>'<p>'+esc(l)+'</p>').join('');
  box.showModal();
+ if($('detRat'))$('detRat').onclick=()=>RAT.abrir([x],Cloud.directory());
  if($('detCp'))$('detCp').onclick=()=>sendManualCheckpoint(i,false);
  if($('detRep'))$('detRep').onclick=()=>openReplaceTech(i);
  if($('btnCopyLnk'))$('btnCopyLnk').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('btnCopyLnk').textContent='✓ Link copiado!'}catch{$('lnkOut').select()}};
@@ -120,7 +122,7 @@ function draw(){
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
  $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===1&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
  $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{page=+b.dataset.pg;f=-1;$('q').value='';draw()});
- $('sdRand').hidden=true;$('sdAll').hidden=true;$('sdCsv').hidden=page>2;$('sdRep').hidden=page>2;$('add').hidden=page!==0;
+ $('sdRats').hidden=page!==0;$('sdRand').hidden=true;$('sdAll').hidden=true;$('sdCsv').hidden=page>2;$('sdRep').hidden=page>2;$('add').hidden=page!==0;
  const parts=[];
  if(sdNotice)parts.push('<div class="sd-ok-bar"><span>✓ '+esc(sdNotice)+'</span><button type="button" id="clsNot">Fechar</button></div>');
  if(page===0&&alerts.length)parts.push('<div class="sd-alert-bar"><b>⚠ '+alerts.length+' alerta(s) ativo(s)</b><button type="button" id="goAl">Ver alertas ('+alerts.length+') ›</button></div>');
@@ -179,7 +181,7 @@ function draw(){
 }
 $('sdRand').onclick=dispatchRandom;$('sdAll').onclick=dispatchAll;
 $('sdCsv').onclick=()=>{const fn=C.downloadCsv(C.buildDailyCsv(data,Date.now(),false),'fechamento-sephora');sdNotice='Exportado '+fn+' (sem tokens ou documentos pessoais).';draw()};
-$('sdRep').onclick=openReport;$('add').onclick=openCreate;$('q').oninput=draw;
+$('sdRep').onclick=openReport;$('sdRats').onclick=()=>RAT.abrir(data.filter(x=>x.date===today()),Cloud.directory());$('add').onclick=openCreate;$('q').oninput=draw;
 setInterval(()=>{if(!box.open)draw()},30000);
 draw();
 setInterval(async()=>{

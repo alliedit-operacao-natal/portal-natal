@@ -94,8 +94,10 @@ function openDetail(i){
   (x.replacements?.length?'<p><b>Substituições:</b> '+x.replacements.map(s=>esc(s.de)+' → '+esc(s.para)+' ('+esc(s.motivo)+')').join(' · ')+'</p>':'')+
   (x.fraudAlerts?.length?'<p style="color:var(--red)"><b>Alertas QR bloqueados ('+x.fraudAlerts.length+'):</b> '+esc(x.fraudAlerts[0].reason)+'</p>':'')+
   (x.chamados?.length?'<h3>Chamados na loja ('+x.chamados.length+')</h3>'+x.chamados.map(c=>'<p><b>'+esc(c.id)+' · '+esc(c.hora)+' · '+esc(c.cat)+'</b><br>'+esc(c.desc)+'<br><small>'+esc(c.status)+'</small></p>').join(''):'')+
+  (RAT.concluida(x)?'<div class="sd-actions"><button type="button" class="dark" id="detRat">📄 Gerar RAT</button></div>':'')+
   '<h3>Histórico</h3>'+x.log.map(l=>'<p>'+esc(l)+'</p>').join('');
  box.showModal();
+ if($('detRat'))$('detRat').onclick=()=>RAT.abrir([x],Cloud.directory());
  if($('detCp'))$('detCp').onclick=()=>sendManualCheckpoint(i,false);
 }
 function draw(){
@@ -103,7 +105,7 @@ function draw(){
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
  $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===2&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
  $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(PAGES[+b.dataset.pg]==='Dashboard'){location.href='dashboard.html';return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
- $('sdRand').hidden=true;$('sdAll').hidden=true;$('sdCsv').hidden=page===1||page>3;$('sdRep').hidden=page===1||page>3;$('add').hidden=page!==4;
+ $('sdRats').hidden=page!==0;$('sdRand').hidden=true;$('sdAll').hidden=true;$('sdCsv').hidden=page===1||page>3;$('sdRep').hidden=page===1||page>3;$('add').hidden=page!==4;
  $('sdBanner').hidden=!sdNotice;
  if(sdNotice){$('sdBanner').innerHTML='<div class="sd-ok-bar"><span>✓ '+esc(sdNotice)+'</span><button type="button" id="clsNot">Fechar</button></div>';$('clsNot').onclick=()=>{sdNotice='';draw()}}
 
@@ -254,7 +256,7 @@ function draw(){
 $('sdRand').onclick=dispatchRandom;$('sdAll').onclick=dispatchAll;
 $('add').onclick=()=>staffForm();
 $('sdCsv').onclick=()=>{const fn=C.downloadCsv(C.buildDailyCsv(data,Date.now(),false),'fechamento-coordenacao');sdNotice='Exportado '+fn;draw()};
-$('sdRep').onclick=openReport;$('q').oninput=draw;
+$('sdRep').onclick=openReport;$('sdRats').onclick=()=>RAT.abrir(data.filter(x=>x.date===today()),Cloud.directory());$('q').oninput=draw;
 showApp(Cloud.session());
 setInterval(async()=>{
  if(box.open||document.activeElement?.matches('input,textarea,select'))return;
