@@ -85,6 +85,11 @@ function dispatchAll(){
  data.forEach((x,i)=>{if(C.shiftDiag(x,now).canSendCp&&sendManualCheckpoint(i,true))sent++});
  sdNotice=sent?'Checkpoint enviado para '+sent+' técnico(s) em loja.':'Nenhum técnico elegível agora.';draw();
 }
+function mudarStatus(i,cid,valor){
+ const x=data[i],c=x?.chamados?.find(v=>v.id===cid);if(!c||c.status===valor)return;
+ c.status=valor;x.log.unshift('Chamado '+cid+' · '+valor+' · '+fmtHm(Date.now()));persist();draw();
+}
+function ligarStatus(raiz,depois){raiz.querySelectorAll('select[data-st]').forEach(e=>e.onchange=()=>{const i=+e.dataset.i,cid=e.dataset.st,v=e.value;e.blur();mudarStatus(i,cid,v);if(depois)depois(i)})}
 function openDetail(i){
  const x=data[i],d=C.shiftDiag(x,Date.now());box.className='';
  const gpsCoords=String(x.gpsCheckin||'').match(/-?\d+\.\d+,\s*-?\d+\.\d+/);
@@ -93,10 +98,10 @@ function openDetail(i){
   (x.s<3&&d.canSendCp?'<div class="sd-actions"><button type="button" class="btn-cp" id="detCp">⚡ Enviar checkpoint QR agora</button></div>':'')+
   (x.replacements?.length?'<p><b>Substituições:</b> '+x.replacements.map(s=>esc(s.de)+' → '+esc(s.para)+' ('+esc(s.motivo)+')').join(' · ')+'</p>':'')+
   (x.fraudAlerts?.length?'<p style="color:var(--red)"><b>Alertas QR bloqueados ('+x.fraudAlerts.length+'):</b> '+esc(x.fraudAlerts[0].reason)+'</p>':'')+
-  (x.chamados?.length?'<h3>Chamados na loja ('+x.chamados.length+')</h3>'+x.chamados.map(c=>'<p><b>'+esc(c.id)+' · '+esc(c.hora)+' · '+esc(c.cat)+'</b><br>'+esc(c.desc)+'<br><small>'+esc(c.status)+'</small></p>').join(''):'')+
+  (x.chamados?.length?'<h3>Chamados na loja ('+x.chamados.length+')</h3>'+x.chamados.map(c=>'<p><b>'+esc(c.id)+' · '+esc(c.hora)+' · '+esc(c.cat)+'</b><br>'+esc(c.desc)+'<br>'+C.seletorStatus(c,i)+'</p>').join(''):'')+
   (RAT.concluida(x)?'<div class="sd-actions"><button type="button" class="dark" id="detRat">📄 Gerar RAT</button></div>':'')+
   '<h3>Histórico</h3>'+x.log.map(l=>'<p>'+esc(l)+'</p>').join('');
- box.showModal();
+ box.showModal();ligarStatus(box,openDetail);
  if($('detRat'))$('detRat').onclick=()=>RAT.abrir([x],Cloud.directory());
  if($('detCp'))$('detCp').onclick=()=>sendManualCheckpoint(i,false);
 }
@@ -239,7 +244,8 @@ function draw(){
   $('cards').innerHTML=[['Total registrados',all.length],['Aguardando Apoio SD',all.filter(o=>o.c.status!=='Resolvido em loja').length],['Resolvidos em loja',all.filter(o=>o.c.status==='Resolvido em loja').length]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
   const vistos=all.filter(({x,c})=>!q||norm([x.loja,x.tecnico,c.id,c.cat,c.equip,c.desc,c.status].join(' ')).includes(q));
   $('count').textContent='Chamados ('+vistos.length+')';
-  $('grid').innerHTML='<table><thead><tr><th>ID / Hora</th><th>Loja / Técnico</th><th>Categoria</th><th>Descrição</th><th>Status</th></tr></thead><tbody>'+vistos.map(({x,c})=>'<tr><td>'+esc(c.id)+'<small>'+esc(c.hora)+'</small></td><td><b>'+esc(x.loja)+'</b><small>'+esc(x.tecnico)+'</small></td><td>'+esc(c.cat)+'</td><td style="white-space:normal;min-width:220px">'+esc(c.desc)+'</td><td><em class="'+(c.status==='Resolvido em loja'?'s3':'s2')+'">'+esc(c.status)+'</em></td></tr>').join('')+'</tbody></table>';
+  $('grid').innerHTML='<table><thead><tr><th>ID / Hora</th><th>Loja / Técnico</th><th>Categoria</th><th>Descrição</th><th>Status</th></tr></thead><tbody>'+vistos.map(({x,i,c})=>'<tr><td>'+esc(c.id)+'<small>'+esc(c.hora)+'</small></td><td><b>'+esc(x.loja)+'</b><small>'+esc(x.tecnico)+'</small></td><td>'+esc(c.cat)+'</td><td style="white-space:normal;min-width:220px">'+esc(c.desc)+'</td><td>'+C.seletorStatus(c,i)+'</td></tr>').join('')+'</tbody></table>';
+  ligarStatus($('grid'));
   return;
  }
  $('title').textContent='Operação ao vivo (Coordenação)';

@@ -419,7 +419,13 @@ function techMail(x,activity,issue){
 }
 
 
+const STATUS_CHAMADO=['Resolvido em loja','Apoio Service Desk'];
+function seletorStatus(c,i){
+ const v=c.status==='Resolvido em loja'?STATUS_CHAMADO[0]:STATUS_CHAMADO[1];
+ return '<select class="st-chamado" data-st="'+esc(c.id)+'" data-i="'+i+'" aria-label="Status do chamado '+esc(c.id)+'" style="appearance:auto;-webkit-appearance:menulist;cursor:pointer;width:auto;min-height:32px;margin:0;padding:4px 8px;font-size:12px;font-weight:700;border-radius:999px;background:'+(v===STATUS_CHAMADO[0]?'#E3F3E8;color:#15803D':'#FDE6EA;color:#E60023')+'">'+STATUS_CHAMADO.map(o=>'<option'+(o===v?' selected':'')+'>'+o+'</option>').join('')+'</select>';
+}
 global.SephoraCore={
+ seletorStatus,
  $,esc,digits,norm,phoneFmt,cpfFmt,fmtHm,today,key,
  states,types,techCats,healthItems,baseStores,storeLabel,
  loadShifts,directory,techLogin,allStores,matchesStore,

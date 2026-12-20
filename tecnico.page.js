@@ -384,6 +384,25 @@ function resolveStoreCall(i,cid){
  const x=data[i],c=x.chamados?.find(v=>v.id===cid);if(!c)return;
  c.status='Resolvido em loja';x.log.unshift('Chamado '+c.id+' resolvido em loja');persist();draw();
 }
+function salvarChamado(i,cid,novo){
+ const x=data[i],c=x?.chamados?.find(v=>v.id===cid);if(!c)return;
+ if(!Object.keys(novo).some(k=>novo[k]!==c[k]))return;
+ Object.assign(c,novo);x.log.unshift('Chamado '+cid+' editado pelo técnico · '+fmtHm(Date.now()));persist();draw();
+}
+function editarChamado(i,cid){
+ const x=data[i],c=x?.chamados?.find(v=>v.id===cid);if(!c)return;
+ const opcoes=(lista,atual)=>lista.map(o=>'<option'+(o===atual?' selected':'')+'>'+esc(o)+'</option>').join('');
+ box.onclose=null;box.className='';
+ box.innerHTML=closeBtn+'<h2>Editar '+esc(c.id)+'</h2><form id="edForm"><label>Categoria<select id="edCat">'+opcoes(techCats.includes(c.cat)?techCats:[c.cat,...techCats],c.cat)+'</select></label>'+
+  '<label>Equipamento / Caixa<input id="edEquip" maxlength="60" value="'+esc(c.equip||'')+'"></label>'+
+  '<label>Descrição do atendimento<textarea id="edDesc" rows="4" maxlength="1000" required>'+esc(c.desc)+'</textarea></label>'+
+  '<label>Situação<select id="edStatus"><option value="Resolvido em loja"'+(c.status==='Resolvido em loja'?' selected':'')+'>Resolvido em loja</option><option value="Apoio Service Desk"'+(c.status!=='Resolvido em loja'?' selected':'')+'>Solicitar apoio Service Desk</option></select></label>'+
+  '<button class="dark t-btn">Salvar alterações</button></form>';
+ if(box.showModal)box.showModal();
+ $('edForm').onsubmit=e=>{e.preventDefault();const desc=$('edDesc').value.trim();if(!desc)return alert('Descreva o chamado atendido.');
+  const novo={cat:$('edCat').value,equip:$('edEquip').value.trim(),desc,status:$('edStatus').value};
+  if(box.close)box.close();salvarChamado(i,cid,novo)};
+}
 function buildAutoSummary(i){
  const x=data[i],list=x.chamados||[];
  $('tSummary').value=list.length?list.map(c=>c.cat+(c.equip?' ('+c.equip+')':'')+': '+String(c.desc).replace(/[.\s]+$/,'')+'. '+(c.status==='Resolvido em loja'?'Resolvido em loja.':'Aguardando apoio do Service Desk.')).join('\n'):'Plantão presencial na loja '+x.loja+' sem ocorrências críticas.';
@@ -498,7 +517,7 @@ function draw(){
    '<div class="t-row"><label>Situação<select id="tStatus"><option value="Resolvido em loja">Resolvido em loja</option><option value="Apoio Service Desk">Solicitar apoio Service Desk</option></select></label>'+
    '<div><label style="margin-bottom:5px">Foto ao vivo (opcional)</label><div class="photo-box"><input id="tPhoto" type="file" accept="image/*" capture="environment" hidden><button type="button" id="btnPickPhoto">📷 Tirar / anexar foto</button></div></div></div>'+
    '<div id="tPhotoPreview" class="photo-box"></div><button class="dark t-btn">Registrar chamado</button></form>'+
-   (calls.length?'<ul class="call-list">'+calls.map(c=>'<li class="call-item"><div class="call-top"><b>'+esc(c.id)+' · '+esc(c.cat)+(c.equip?' · '+esc(c.equip):'')+'</b><em class="'+(c.status==='Resolvido em loja'?'s3':'s2')+' pill">'+esc(c.status)+'</em></div><p>'+esc(c.desc)+'</p>'+(c.foto?'<div class="photo-box" style="margin:8px 0 0"><img class="photo-thumb" src="'+esc(c.foto.dataUrl)+'" alt="Evidência"><div><small>Hash '+esc(c.foto.hash)+'</small>'+(c.foto.duplicate?'<br><span class="fraud-badge">⚠ Foto repetida</span>':'')+'</div></div>':'')+(c.status!=='Resolvido em loja'?'<button type="button" class="t-mini" data-res="'+esc(c.id)+'">Marcar como resolvido em loja</button>':'')+'</li>').join('')+'</ul>':'<p style="margin:12px 0 0;font-size:12.5px;color:var(--muted)">Nenhum chamado registrado ainda neste expediente.</p>')+'</section>'+
+   (calls.length?'<ul class="call-list">'+calls.map(c=>'<li class="call-item"><div class="call-top"><b>'+esc(c.id)+' · '+esc(c.cat)+(c.equip?' · '+esc(c.equip):'')+'</b><span style="margin-left:auto">'+C.seletorStatus(c,idx)+'</span></div><p>'+esc(c.desc)+'</p>'+(c.foto?'<div class="photo-box" style="margin:8px 0 0"><img class="photo-thumb" src="'+esc(c.foto.dataUrl)+'" alt="Evidência"><div><small>Hash '+esc(c.foto.hash)+'</small>'+(c.foto.duplicate?'<br><span class="fraud-badge">⚠ Foto repetida</span>':'')+'</div></div>':'')+'<button type="button" class="t-mini" data-edit="'+esc(c.id)+'">✎ Editar</button></li>').join('')+'</ul>':'<p style="margin:12px 0 0;font-size:12.5px;color:var(--muted)">Nenhum chamado registrado ainda neste expediente.</p>')+'</section>'+
    '<section class="t-card"><details class="t-close" id="tCloseBox"><summary><span class="mark"></span>Encerramento do atendimento</summary>'+
    '<p style="margin:0 0 10px;font-size:13px;color:var(--muted)">'+calls.length+' chamado(s).</p>'+
    '<div class="t-sub"><button type="button" id="btnAutoSum">Gerar resumo pelos chamados</button><button type="button" id="btnNoPend">Sem pendências</button></div>'+
@@ -533,7 +552,8 @@ function draw(){
  if($('tCheckoutForm'))$('tCheckoutForm').onsubmit=e=>{e.preventDefault();techCheckout(idx)};
  if($('btnReabrir'))$('btnReabrir').onclick=()=>reabrirExpediente(idx);
  if($('btnNewShift'))$('btnNewShift').onclick=()=>{if(previewMode)data=[];newShiftMode=true;techGps='';pendingPhoto=null;draw()};
- view.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>resolveStoreCall(idx,b.dataset.res));
+ view.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editarChamado(idx,b.dataset.edit));
+ view.querySelectorAll('select[data-st]').forEach(e=>e.onchange=()=>{const cid=e.dataset.st,v=e.value;e.blur();salvarChamado(idx,cid,{status:v})});
 }
 let gpsPending=false;
 const APP_VER=document.querySelector('meta[name="app-version"]')?.content||'';

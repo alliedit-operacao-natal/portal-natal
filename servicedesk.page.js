@@ -99,6 +99,11 @@ function openCreate(){
   x.tecnico_id=person.id;x.tecnico=person.name;data.unshift(x);persist();box.close();page=0;f=-1;draw();openDetail(0);
  };
 }
+function mudarStatus(i,cid,valor){
+ const x=data[i],c=x?.chamados?.find(v=>v.id===cid);if(!c||c.status===valor)return;
+ c.status=valor;x.log.unshift('Chamado '+cid+' · '+valor+' · '+fmtHm(Date.now()));persist();draw();
+}
+function ligarStatus(raiz,depois){raiz.querySelectorAll('select[data-st]').forEach(e=>e.onchange=()=>{const i=+e.dataset.i,cid=e.dataset.st,v=e.value;e.blur();mudarStatus(i,cid,v);if(depois)depois(i)})}
 function openDetail(i){
  const x=data[i],d=C.shiftDiag(x,Date.now()),link=techLink(x);
  box.className='';
@@ -108,7 +113,7 @@ function openDetail(i){
   (x.healthCheck?'<p><b>Health Check:</b> '+healthItems.map(([k,lb])=>esc(lb)+': '+(x.healthCheck[k]?'OK':'Falha')).join(' · ')+'</p>':'')+
   (x.fraudAlerts?.length?'<p style="color:var(--red)"><b>Alertas QR bloqueados ('+x.fraudAlerts.length+'):</b> '+esc(x.fraudAlerts[0].reason)+'</p>':'')+
   '<h3>Link do técnico</h3><p style="font-size:12px;color:var(--muted);margin:0 0 6px">Envie manualmente ao técnico (não incluir em e-mails do Sensr):</p><input readonly id="lnkOut" value="'+esc(link)+'"><button type="button" id="btnCopyLnk">Copiar link do técnico</button>'+
-  (x.chamados?.length?'<h3>Chamados na loja ('+x.chamados.length+')</h3>'+x.chamados.map(c=>'<p><b>'+esc(c.id)+' · '+esc(c.hora)+' · '+esc(c.cat)+'</b><br>'+esc(c.desc)+'<br><small>'+esc(c.status)+'</small>'+(c.status!=='Resolvido em loja'?' <button type="button" data-rsd="'+esc(c.id)+'">Resolver SD</button>':'')+(c.foto?'<br><img class="photo-thumb" src="'+esc(c.foto.dataUrl)+'" alt="Evidência">':'')+'</p>').join(''):'')+
+  (x.chamados?.length?'<h3>Chamados na loja ('+x.chamados.length+')</h3>'+x.chamados.map(c=>'<p><b>'+esc(c.id)+' · '+esc(c.hora)+' · '+esc(c.cat)+'</b><br>'+esc(c.desc)+'<br>'+C.seletorStatus(c,i)+(c.status!=='Resolvido em loja'?' <button type="button" data-rsd="'+esc(c.id)+'">Resolver SD</button>':'')+(c.foto?'<br><img class="photo-thumb" src="'+esc(c.foto.dataUrl)+'" alt="Evidência">':'')+'</p>').join(''):'')+
   (RAT.concluida(x)?'<div class="sd-actions"><button type="button" class="dark" id="detRat">📄 Gerar RAT</button></div>':'')+
   '<h3>Histórico</h3>'+x.log.map(l=>'<p>'+esc(l)+'</p>').join('');
  box.showModal();
@@ -116,7 +121,8 @@ function openDetail(i){
  if($('detCp'))$('detCp').onclick=()=>sendManualCheckpoint(i,false);
  if($('detRep'))$('detRep').onclick=()=>openReplaceTech(i);
  if($('btnCopyLnk'))$('btnCopyLnk').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('btnCopyLnk').textContent='✓ Link copiado!'}catch{$('lnkOut').select()}};
- box.querySelectorAll('[data-rsd]').forEach(b=>b.onclick=()=>sdResolveCall(i,b.dataset.rsd));
+ ligarStatus(box,openDetail);
+  box.querySelectorAll('[data-rsd]').forEach(b=>b.onclick=()=>sdResolveCall(i,b.dataset.rsd));
 }
 function draw(){
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
@@ -146,6 +152,7 @@ function draw(){
   $('count').textContent='Alertas ativos ('+filt.length+')';
   $('grid').innerHTML='<table><thead><tr><th>Prioridade</th><th>Loja / Técnico</th><th>Ocorrência</th><th>Hora</th><th>Ação</th></tr></thead><tbody>'+filt.map(a=>'<tr><td><em class="'+a.sevCls+'">'+esc(a.sevLabel)+'</em></td><td><b>'+esc(a.loja)+'</b><small>'+esc(a.tecnico)+'</small>'+C.contactBtns(data[a.i],C.shiftDiag(data[a.i],now),true)+'</td><td style="white-space:normal;min-width:220px">'+esc(a.msg)+'</td><td>'+esc(a.when)+'</td><td>'+(a.cat==='absent'?'<button type="button" class="act-cp" data-sw="'+a.i+'">⇄ Trocar técnico</button>':'')+(a.action==='resolve'?'<button type="button" class="act-cp" data-rs="'+a.i+'" data-cid="'+esc(a.callId)+'">Resolver SD</button>':'')+'<button type="button" data-det="'+a.i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
   $('grid').querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>openReplaceTech(+b.dataset.sw));
+  ligarStatus($('grid'));
   $('grid').querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>sdResolveCall(+b.dataset.rs,b.dataset.cid));
   $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
   return;
@@ -161,7 +168,8 @@ function draw(){
   $('cards').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});
   const rows=all.filter(o=>(f<0||(f===0&&o.c.status!=='Resolvido em loja')||(f===1&&o.c.status==='Resolvido em loja'))&&(!q||norm(o.x.loja+' '+o.x.tecnico+' '+o.c.cat+' '+o.c.desc).includes(q)));
   $('count').textContent='Chamados das lojas ('+rows.length+')';
-  $('grid').innerHTML='<table><thead><tr><th>ID / Hora</th><th>Loja / Técnico</th><th>Categoria</th><th>Descrição</th><th>Status</th><th>Ações</th></tr></thead><tbody>'+rows.map(({x,i,c})=>'<tr><td><button type="button" data-det="'+i+'">'+esc(c.id)+'</button><small>'+esc(c.hora)+'</small></td><td><b>'+esc(x.loja)+'</b><small>'+esc(x.tecnico)+'</small></td><td>'+esc(c.cat)+'</td><td style="white-space:normal;min-width:220px">'+esc(c.desc)+'</td><td><em class="'+(c.status==='Resolvido em loja'?'s3':'s2')+'">'+esc(c.status)+'</em></td><td>'+(c.status!=='Resolvido em loja'?'<button type="button" class="act-cp" data-rs="'+i+'" data-cid="'+esc(c.id)+'">Resolver SD</button>':'')+'<button type="button" data-det="'+i+'">Ver plantão ›</button></td></tr>').join('')+'</tbody></table>';
+  $('grid').innerHTML='<table><thead><tr><th>ID / Hora</th><th>Loja / Técnico</th><th>Categoria</th><th>Descrição</th><th>Status</th><th>Ações</th></tr></thead><tbody>'+rows.map(({x,i,c})=>'<tr><td><button type="button" data-det="'+i+'">'+esc(c.id)+'</button><small>'+esc(c.hora)+'</small></td><td><b>'+esc(x.loja)+'</b><small>'+esc(x.tecnico)+'</small></td><td>'+esc(c.cat)+'</td><td style="white-space:normal;min-width:220px">'+esc(c.desc)+'</td><td>'+C.seletorStatus(c,i)+'</td><td>'+(c.status!=='Resolvido em loja'?'<button type="button" class="act-cp" data-rs="'+i+'" data-cid="'+esc(c.id)+'">Resolver SD</button>':'')+'<button type="button" data-det="'+i+'">Ver plantão ›</button></td></tr>').join('')+'</tbody></table>';
+  ligarStatus($('grid'));
   $('grid').querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>sdResolveCall(+b.dataset.rs,b.dataset.cid));
   $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
   return;
