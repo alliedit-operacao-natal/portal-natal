@@ -271,11 +271,11 @@ function shiftDiag(x,now=Date.now()){
  const openCalls=(x.chamados||[]).filter(c=>c.status!=='Resolvido em loja');
  const fraudCount=(x.fraudAlerts?.length||0)+(x.chamados||[]).filter(c=>c.foto?.duplicate).length;
  const hcFails=x.healthCheck?healthItems.filter(([k])=>!x.healthCheck[k]).map(([,lb])=>lb):[];
- let kind='active',label='Em loja',pill='s3';
+ let kind='active',label='Em loja',pill='s4';
  if(x.s===3){kind='done';label='Concluído';pill='s3'}
  else if(!x.entrada&&lateMin>=60){kind='absent';label='Não compareceu (+'+lateMin+'m)';pill='s2'}
  else if(!x.entrada&&lateMin>=10){kind='late';label='Atrasado (+'+lateMin+'m)';pill='s2'}
- else if(!x.entrada){kind='waiting';label='Aguardando check-in';pill='s0'}
+ else if(!x.entrada){kind='waiting';label='Aguardando check-in';pill='s2'}
  else if(failedCp.length){kind='cp_fail';label='Falha no checkpoint';pill='s2'}
  else if(pendingCp.length){kind='cp_wait';label='Checkpoint enviado';pill='s1'}
  const canSendCp=false;

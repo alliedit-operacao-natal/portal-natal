@@ -177,7 +177,7 @@ function draw(){
      ?'<b>'+fmtHm(Date.parse(r.chosen.x.entrada))+'</b>'+(r.chosen.x.saida?' / '+fmtHm(Date.parse(r.chosen.x.saida)):' / prev. '+esc(r.chosen.x.end||'—'))
      :'—';
     const cps=r.chosen?(r.d.doneCp.length+' confirm.'+(r.d.failedCp.length?'<small style="color:var(--red);font-weight:700">'+r.d.failedCp.length+' falha</small>':'')):'—';
-    const badge=r.ok?'<em class="s3">✓ '+esc(r.statusLabel)+'</em>':'<em class="s2">✕ Faltando</em>';
+    const badge=r.ok?'<em class="'+(r.statusLabel==='OK · Em loja'?'s4':'s3')+'">✓ '+esc(r.statusLabel)+'</em>':'<em class="s2">✕ Faltando</em>';
     const acoes=r.ok
      ?((r.d.canSendCp?'<button type="button" class="act-cp" data-cp="'+r.chosen.i+'">⚡ Checkpoint</button>':'')+'<button type="button" data-det="'+r.chosen.i+'">Gerenciar</button>')
      :(contactMissing(r.techs)||'<small style="color:var(--muted)">Sem telefone</small>');
