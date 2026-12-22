@@ -429,7 +429,7 @@ function situacaoFalta(x){
 }
 function motivoFalta(x){
  const j=justificativas?.[chaveFalta(x)];
- return j?'<b>'+esc(j.motivo)+'</b>'+(j.obs?'<small style="white-space:normal">'+esc(j.obs)+'</small>':''):'<span style="color:var(--muted)">Sem justificativa</span>';
+ return j?'<b>'+esc(j.motivo)+'</b>'+(j.obs?'<small style="display:block;width:max-content;max-width:220px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5">'+esc(j.obs)+'</small>':''):'<span style="color:var(--muted)">Sem justificativa</span>';
 }
 const botaoFalta=x=>'<button type="button" class="sd-tool" data-just="'+esc(chaveFalta(x))+'" style="white-space:nowrap">'+(justificativas?.[chaveFalta(x)]?'Editar':'Justificar')+'</button>';
 function ligarJustificar(area,lista,voltar){
@@ -440,7 +440,7 @@ function justificarFalta(x,voltar){
  box.className='';
  box.innerHTML=closeBtn+'<h2>Justificar falta</h2><p>'+esc(diaBr(x.dia))+' · '+esc(x.loja)+'<br>'+esc(x.tecnico)+' · '+situacaoFalta(x)+'</p>'+
   '<form id="formFalta"><label>Motivo<select id="faltaMotivo" required><option value="">Selecione</option>'+MOTIVOS_FALTA.map(m=>'<option'+(m===j.motivo?' selected':'')+'>'+m+'</option>').join('')+'</select></label>'+
-  '<label>Justificativa (opcional)<textarea id="faltaObs" maxlength="300" rows="4">'+esc(j.obs||'')+'</textarea></label>'+
+  '<label>Justificativa (opcional)<textarea id="faltaObs" maxlength="300" rows="3" wrap="soft" style="height:76px;min-height:0;resize:none;overflow-wrap:anywhere;font-weight:400;font-size:13px">'+esc(j.obs||'')+'</textarea></label>'+
   '<p id="faltaErro" role="alert" style="color:var(--red)">'+(justificativas?'':esc('Não foi possível ler as justificativas: '+faltasErro))+'</p>'+
   '<div class="sd-actions"><button type="submit"'+(justificativas?'':' disabled')+'>Salvar</button>'+(j.motivo?'<button type="button" id="faltaRemover">Remover justificativa</button>':'')+'</div></form>';
  if(!box.open)box.showModal();
