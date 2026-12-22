@@ -2,7 +2,7 @@
 Cloud.start('coordenacao',function(){
 "use strict";
 const Auth=window.AuthGate,C=window.SephoraCore,{$,esc,norm,digits,phoneFmt,cpfFmt,fmtHm,today,key}=C;
-const ROLE='coordenacao',PAGES=['Operação ao vivo','Lista de presença','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Auditoria & Segurança','Histórico de técnicos','Dashboard'];
+const ROLE='coordenacao',PAGES=['Operação ao vivo','Lista de presença','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Histórico de técnicos','Dashboard'];
 const box=$('box'),closeBtn='<button style="float:right" data-close-dialog>Fechar</button>';
 let data=[],snapshot='',page=0,f=-1,sdNotice='';
 
@@ -279,19 +279,7 @@ function draw(){
   $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
   return;
  }
- if(page===7)return desenharTrocas(q);
- if(page===6){
-  $('title').textContent='Auditoria & Segurança';
-  const authEvents=[];
-  const qrFraud=[];data.forEach(x=>(x.fraudAlerts||[]).forEach(a=>qrFraud.push({loja:x.loja,tecnico:x.tecnico,...a})));
-  $('cards').innerHTML=[['Eventos de Login',authEvents.length],['Falhas / Bloqueios',authEvents.filter(e=>e.event==='login.falha'||e.event==='login.bloqueado').length],['Tentativas QR Bloqueadas',qrFraud.length],['Trocas de Técnico',data.reduce((a,x)=>a+(x.replacements?.length||0),0)]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
-  $('count').textContent='Log de Autenticação ('+authEvents.length+')';
-  $('grid').innerHTML=
-   '<table><thead><tr><th>Data / Hora</th><th>Perfil</th><th>Evento</th><th>E-mail</th><th>Detalhe</th></tr></thead><tbody>'+
-   authEvents.map(e=>'<tr><td>'+esc(new Date(e.at).toLocaleString('pt-BR'))+'</td><td>'+esc(e.role)+'</td><td><em class="'+(e.event==='login.sucesso'?'s3':e.event.includes('bloqueado')||e.event.includes('falha')?'s2':'s0')+'">'+esc(e.event)+'</em></td><td>'+esc(e.email)+'</td><td>'+esc(e.detail)+'</td></tr>').join('')+
-   '</tbody></table>'+(!authEvents.length?'<p style="padding:24px;text-align:center">Sem eventos de autenticação ainda.</p>':'');
-  return;
- }
+ if(page===6)return desenharTrocas(q);
  if(page===4){
   if(!statusPedido)carregarStatus();
   const trocas=listarTrocas();
