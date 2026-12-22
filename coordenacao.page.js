@@ -164,6 +164,31 @@ function desenharTrocas(q){
   sdNotice='Exportado '+C.downloadCsv('\uFEFF'+csv,'trocas-de-tecnico');draw();
  };
 }
+/* ---------- Status do técnico ---------- */
+// Sem escolha manual, fica Inativo quem foi trocado e não fez mais check-in desde a troca.
+let statusManual=null,statusErro='',statusPedido=false;
+const STATUS={Ativo:'s3','Inativo':'s0','Provisório':'s1'};
+function carregarStatus(id,valor){
+ statusPedido=true;
+ Cloud.statusTecnico(id,valor).then(m=>{statusManual=m||{};statusErro='';draw()},e=>{statusErro=e.message;draw()});
+}
+function statusAutomatico(t,trocas){
+ const nome=norm(t.name),ultimo=visitasReais().filter(o=>norm(o.x.tecnico)===nome).map(o=>o.x.date).sort().pop()||'';
+ return trocas.some(tr=>tr.de.split(' + ').some(n=>norm(n)===nome)&&tr.dia>ultimo)?'Inativo':'Ativo';
+}
+function seloStatus(t,trocas){
+ const auto=statusAutomatico(t,trocas),manual=statusManual?.[t.id]||'',atual=manual||auto;
+ return '<em class="'+STATUS[atual]+'">'+atual+'</em> <select data-status="'+esc(t.id)+'" aria-label="Status de '+esc(t.name)+'" style="width:128px;margin:0 0 0 6px;padding:3px 24px 3px 8px;font-size:12px"'+(statusManual?'':' disabled')+'><option value="">Automático</option>'+Object.keys(STATUS).map(s=>'<option'+(s===manual?' selected':'')+'>'+s+'</option>').join('')+'</select>';
+}
+function historicoTecnico(t){
+ const nome=norm(t.name),dias=visitasReais().filter(o=>norm(o.x.tecnico)===nome).sort((a,b)=>b.x.date.localeCompare(a.x.date));
+ const trocas=listarTrocas().filter(tr=>norm(tr.para)===nome||tr.de.split(' + ').some(n=>norm(n)===nome));
+ box.className='';
+ box.innerHTML=closeBtn+'<h2>'+esc(t.name)+'</h2><p style="color:var(--muted)">'+esc(t.store)+'</p><h3>Trocas</h3>'+
+  (trocas.length?trocas.map(tr=>'<p><b>'+esc(diaBr(tr.dia))+' · '+esc(tr.loja)+'</b><br>'+(norm(tr.para)===nome?'Entrou no lugar de '+esc(tr.de):'Saiu · entrou '+esc(tr.para))+'<br>Motivo: '+esc(tr.motivo||'não informado')+'</p>').join(''):'<p>Nenhuma troca registrada.</p>')+
+  '<h3>Check-ins</h3>'+(dias.length?'<table><thead><tr><th>Dia</th><th>Loja</th><th>Entrada / Saída</th><th>Chamados</th></tr></thead><tbody>'+dias.map(({x})=>'<tr><td>'+esc(diaBr(x.date))+'</td><td>'+esc(x.loja)+'</td><td>'+fmtHm(Date.parse(x.entrada))+' / '+(x.saida?fmtHm(Date.parse(x.saida)):'—')+'</td><td>'+(x.chamados||[]).length+'</td></tr>').join('')+'</tbody></table>':'<p>Nenhum check-in.</p>');
+ box.showModal();
+}
 function draw(){
  const sess=Cloud.session();
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
@@ -268,10 +293,15 @@ function draw(){
   return;
  }
  if(page===4){
+  if(!statusPedido)carregarStatus();
+  const trocas=listarTrocas();
   $('title').textContent='Técnicos (Acesso Restrito)';$('cards').innerHTML='';
   const rows=C.directory().filter(t=>!q||norm(t.name+' '+t.store+' '+(t.login||C.techLogin(t.name,t.store))).includes(q)||digits(q)&&t.cpf.includes(digits(q))).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   $('count').textContent='Cadastros ('+rows.length+')';
-  $('grid').innerHTML='<table><thead><tr><th>Nome completo</th><th>Login</th><th>Loja</th><th>Telefone</th><th>CPF</th><th>RG</th><th></th></tr></thead><tbody>'+rows.map(t=>'<tr><td><b>'+esc(t.name)+'</b></td><td><code>'+esc(t.login||C.techLogin(t.name,t.store))+'</code></td><td>'+esc(t.store)+'</td><td>'+esc(phoneFmt(t.tel))+'</td><td>***.***.***-'+esc(t.cpf.slice(-2))+'</td><td>'+(t.rg?'••••'+esc(t.rg.slice(-2)):'—')+'</td><td><button type="button" data-ed="'+esc(t.id)+'">Editar</button></td></tr>').join('')+'</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Cadastre o primeiro técnico.</p>':'');
+  $('grid').innerHTML='<table><thead><tr><th>Nome completo</th><th>Login</th><th>Loja</th><th>Telefone</th><th>CPF</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(t=>'<tr><td><b>'+esc(t.name)+'</b></td><td><code>'+esc(t.login||C.techLogin(t.name,t.store))+'</code></td><td>'+esc(t.store)+'</td><td>'+esc(phoneFmt(t.tel))+'</td><td>***.***.***-'+esc(t.cpf.slice(-2))+'</td><td>'+seloStatus(t,trocas)+'</td><td style="white-space:nowrap"><button type="button" data-hist="'+esc(t.id)+'">Histórico</button> <button type="button" data-ed="'+esc(t.id)+'">Editar</button></td></tr>').join('')+'</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Cadastre o primeiro técnico.</p>':'');
+  $('grid').querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>historicoTecnico(rows.find(t=>t.id===b.dataset.hist)));
+  $('grid').querySelectorAll('[data-status]').forEach(e=>e.onchange=()=>{const id=e.dataset.status,v=e.value;e.blur();e.disabled=true;carregarStatus(id,v)});
+  if(statusErro)$('grid').insertAdjacentHTML('afterbegin','<p style="padding:10px 18px;margin:0;color:var(--red)">Não foi possível ler ou gravar o status: '+esc(statusErro)+'</p>');
   $('grid').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>staffForm(b.dataset.ed));
   return;
  }

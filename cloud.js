@@ -292,7 +292,7 @@ function save(data,before){
  }
 }
 window.addEventListener('beforeunload',e=>{if(busy||failed){e.preventDefault();e.returnValue=true}})
-window.Cloud={start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,testes:()=>testes,load:()=>shifts,
+window.Cloud={statusTecnico:(id=null,valor=null)=>rpc('status',{id_in:id,valor_in:valor}),start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,testes:()=>testes,load:()=>shifts,
  techProfile:()=>access?{id:access.id,usuario:access.usuario,nome:access.nome,loja:access.loja}:null,
  clientLink:()=>clientLinkInfo,
  async check(nome,loja,leitura){
