@@ -550,7 +550,8 @@ function desenharConsumo(d){
 function draw(){
  const sess=Cloud.session();
  const now=Date.now(),q=norm($('q').value);
- $('tabs').innerHTML=PAGES.map((t,i)=>t==='Alertas'?'':'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+'</button>').join('');
+ $('tabs').innerHTML=PAGES.map((t,i)=>t==='Alertas'?'':'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+'</button>'+(t==='Chamados das lojas'?'<button type="button" id="btnZap">Comparativo de solicitações</button>':'')).join('');
+ $('btnZap').onclick=abrirZap;
  $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(PAGES[+b.dataset.pg]==='Dashboard'){location.href='dashboard.html';return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
  $('sdRats').hidden=page!==0;$('sdRand').hidden=true;$('sdAll').hidden=true;$('sdCsv').hidden=page===1||page>3;$('sdRep').hidden=page===1||page>3;$('add').hidden=page!==4;
  $('cards').className=page===0?'quatro':'';
@@ -674,8 +675,6 @@ function draw(){
   ligarStatus($('grid'));
   $('grid').querySelectorAll('[data-edch]').forEach(b=>b.onclick=()=>editarChamado(+b.dataset.i,b.dataset.edch));
   $('grid').querySelectorAll('[data-exch]').forEach(b=>b.onclick=()=>excluirChamado(+b.dataset.i,b.dataset.exch));
-  $('grid').insertAdjacentHTML('afterbegin','<div style="padding:10px 18px;border-bottom:1px solid var(--line);text-align:right"><button type="button" class="sd-tool" id="btnZap">💬 Comparar com WhatsApp</button></div>');
-  $('btnZap').onclick=abrirZap;
   return;
  }
  const dia=diaFiltro||today();
