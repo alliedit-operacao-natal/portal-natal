@@ -518,14 +518,14 @@ function draw(){
    '<div><label style="margin-bottom:5px">Foto ao vivo (opcional)</label><div class="photo-box"><input id="tPhoto" type="file" accept="image/*" capture="environment" hidden><button type="button" id="btnPickPhoto">📷 Tirar / anexar foto</button></div></div></div>'+
    '<div id="tPhotoPreview" class="photo-box"></div><button class="dark t-btn">Registrar chamado</button></form>'+
    (calls.length?'<ul class="call-list">'+calls.map(c=>'<li class="call-item"><div class="call-top"><b>'+esc(c.id)+' · '+esc(c.cat)+(c.equip?' · '+esc(c.equip):'')+'</b><span style="margin-left:auto">'+C.seletorStatus(c,idx)+'</span></div><p>'+esc(c.desc)+'</p>'+(c.foto?'<div class="photo-box" style="margin:8px 0 0"><img class="photo-thumb" src="'+esc(c.foto.dataUrl)+'" alt="Evidência"><div><small>Hash '+esc(c.foto.hash)+'</small>'+(c.foto.duplicate?'<br><span class="fraud-badge">⚠ Foto repetida</span>':'')+'</div></div>':'')+'<button type="button" class="t-mini" data-edit="'+esc(c.id)+'">✎ Editar</button></li>').join('')+'</ul>':'<p style="margin:12px 0 0;font-size:12.5px;color:var(--muted)">Nenhum chamado registrado ainda neste expediente.</p>')+'</section>'+
-   '<section class="t-card"><details class="t-close" id="tCloseBox"><summary><span class="mark"></span>Finalizar Atendimento / Check-out</summary>'+
+   '<section class="t-card"><div class="ch"><span class="mark"></span><h2>Finalizar Atendimento / Check-out</h2></div>'+
    '<p style="margin:0 0 10px;font-size:13px;color:var(--muted)">'+calls.length+' chamado(s).</p>'+
    '<div class="t-sub"><button type="button" id="btnAutoSum">Gerar resumo pelos chamados</button><button type="button" id="btnNoPend">Sem pendências</button></div>'+
    '<form id="tCheckoutForm"><label>Resumo do atendimento<textarea id="tSummary" rows="3" required placeholder="Síntese das atividades realizadas"></textarea></label>'+
    '<label>Pendências<textarea id="tPending" rows="2" required placeholder="Descreva pendências ou clique em Sem pendências"></textarea></label>'+
     '<div class="t-row"><label>Responsável da loja (gerente ou supervisor)<input id="tRespNome" maxlength="80" placeholder="Nome completo"></label><label>Cargo<input id="tRespCargo" maxlength="40" placeholder="Ex.: Supervisora"></label></div>'+
-   [...new Set(calls.map(c=>c.equip).filter(Boolean))].map(e=>'<label>Nº de série / patrimônio · '+esc(e)+' (opcional)<input maxlength="40" data-serie="'+esc(e)+'"></label>').join('')+
-    '<button class="dark t-btn">Conferir RAT e assinar</button></form></details></section>';
+   [...new Set(calls.map(c=>c.equip).filter(Boolean))].map(e=>'<label>Nº de série / Patrimônio (opcional)<input maxlength="40" placeholder="'+esc(e)+'" data-serie="'+esc(e)+'"></label>').join('')+
+    '<button class="dark t-btn">Conferir RAT e assinar</button></form></section>';
  }
  view.innerHTML=html;
  if($('btnSelfDiag'))$('btnSelfDiag').onclick=runSelfDiag;
@@ -546,7 +546,7 @@ function draw(){
  if($('tCallForm'))$('tCallForm').onsubmit=e=>{e.preventDefault();addStoreCall(idx)};
  if($('btnAutoSum'))$('btnAutoSum').onclick=()=>buildAutoSummary(idx);
  if($('btnNoPend'))$('btnNoPend').onclick=()=>{$('tPending').value='Nenhuma pendência.'};
- if($('tCloseBox'))$('tCloseBox').ontoggle=()=>{if($('tCloseBox').open&&!$('tSummary').value)buildAutoSummary(idx)};
+ if($('tSummary'))$('tSummary').onfocus=()=>{if(!$('tSummary').value)buildAutoSummary(idx)};
  const anterior=idx>=0&&data[idx].s===2?data[idx].report:null;
  if(anterior&&$('tSummary')){$('tSummary').value=anterior.resumo||'';$('tPending').value=anterior.pendencias||'';$('tRespNome').value=anterior.responsavel||'';$('tRespCargo').value=anterior.cargo||''}
  if($('tCheckoutForm'))$('tCheckoutForm').onsubmit=e=>{e.preventDefault();techCheckout(idx)};
