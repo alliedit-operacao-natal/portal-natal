@@ -1,5 +1,6 @@
 
-Cloud.start('dashboard',function(){
+const CLIENTE=/[?&](cliente|previa)(=|&|$)/.test(location.search)
+Cloud.start(CLIENTE?'painel_cliente':'dashboard',function(){
 (function(){
 "use strict";
 /* ---------- icons (Lucide-style, stroke) ---------- */
@@ -573,12 +574,12 @@ async function refresh(manual){
   const fp=JSON.stringify([report.lojas,report.acionamentos,report.sensr,report.hoje])
   if(manual||fp!==prior){drawReport(report);prior=fp}else $('hUpd').textContent=report.atualizado
   if(manual)toast('Dados atualizados')
- }catch(error){$('app').hidden=true;$('modal').innerHTML='';$('syncState').textContent='Falha ao atualizar. Reabra a Coordenação.';console.error(error)}
+ }catch(error){$('app').hidden=true;$('modal').innerHTML='';$('syncState').textContent=CLIENTE?'Falha ao atualizar. Volte ao Portal do Cliente.':'Falha ao atualizar. Reabra a Coordenação.';console.error(error)}
  finally{busy=false}
 }
 $('bImp').onclick=()=>refresh(true)
 const first=Cloud.report();drawReport(first);prior=JSON.stringify([first.lojas,first.acionamentos,first.sensr,first.hoje])
-setInterval(()=>{if(!document.hidden&&!$('modal').childElementCount&&!document.activeElement.matches('input,select'))refresh(false)},60000)
+setInterval(()=>{if(!document.hidden&&!$('modal').childElementCount&&!document.activeElement.matches('input,select'))refresh(false)},CLIENTE?300000:60000)
 })();
 
 });

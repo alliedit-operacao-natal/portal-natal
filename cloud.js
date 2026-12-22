@@ -6,7 +6,7 @@ const uuidRe=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 let reportData=null
 // ?previa: a Coordenacao ve os outros acessos sem gravar nada
 const previa=typeof location!=='undefined'&&/[?&]previa(=|&|$)/.test(location.search||'')
-function somenteLeitura(fn,args){return previa&&!['delta','testes','versao'].includes(fn)&&!(fn==='admin'&&args?.acao==='ler')}
+function somenteLeitura(fn,args){return previa&&!['delta','testes','versao','dashboard'].includes(fn)&&!(fn==='admin'&&args?.acao==='ler')}
 let testes=new Set()
 const INTERVALO_MINIMO=60000,INTERVALO_OCULTO=120000,INTERVALO_SEGURANCA=300000
 let ultimaCarga=0,ultimaMarca=null,semVersao=false
@@ -22,6 +22,8 @@ async function request(path,body,bearer){
  return result
 }
 let refreshing
+// pre-visualizacao do cliente: mesmo corte de texto que o banco faz
+const semTexto=r=>({...r,acionamentos:(r.acionamentos||[]).map(a=>({...a,resumo:a.cat,equip:a.equip==='Abertura de Loja'?a.equip:''}))})
 async function rpc(fn,args){
  if(somenteLeitura(fn,args))throw Error('Visualização somente leitura.')
  if(auth&&read()?.user?.id===auth.user.id&&read().expires_at>auth.expires_at)auth=read()
@@ -201,8 +203,24 @@ async function start(profile,render){
  role=profile
  const panel=document.querySelector('.app')
  panel.hidden=true
- document.body.insertAdjacentHTML('afterbegin','<div id="cloudBar" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;padding:10px;background:white;font-size:13px"><strong id="syncState" role="status">'+(profile==='tecnico'||profile==='cliente'?'Conectando…':'Conectando ao Supabase…')+'</strong></div>')
+ document.body.insertAdjacentHTML('afterbegin','<div id="cloudBar" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;padding:10px;background:white;font-size:13px"><strong id="syncState" role="status">'+(profile==='tecnico'||profile==='cliente'||profile==='painel_cliente'?'Conectando…':'Conectando ao Supabase…')+'</strong></div>')
  try{
+ if(role==='painel_cliente'){
+  // Dashboard aberto pelo Portal do Cliente: usa a mesma sessao do link
+  if(previa){auth=read();if(!auth)throw Error('Entre na Coordenação antes de abrir a visualização.');reportData=semTexto(await rpc('dashboard',{}))}
+  else{
+   const s=readSession(clientKey)
+   if(!s?.sessao){location.replace('cliente.html'+location.hash);return}
+   try{reportData=await rpc('cliente_dashboard',{chave:s.chave,sessao:s.sessao})}
+   catch(e){if(/Sess|link/i.test(e.message)){writeSession(clientKey,null);location.replace('cliente.html#'+s.chave);return}throw e}
+   clientAuth=s
+  }
+  action('Voltar ao Portal do Cliente',()=>location.href='cliente.html'+(previa?'?previa=1':'#'+clientAuth.chave))
+  panel.hidden=false
+  status(previa?'Visualização da Coordenação · nada é gravado':'Somente leitura · Sessão autenticada')
+  render()
+  return
+ }
  if(previa&&['cliente','tecnico','servicedesk'].includes(role)){
   auth=read()
   if(!auth)throw Error('Entre na Coordenação antes de abrir a visualização.')
@@ -213,7 +231,10 @@ async function start(profile,render){
   }
   if(role==='cliente'){
    // os mesmos campos que o link do cliente recebe
-   shifts=shifts.map(v=>({id:v.id,loja:v.loja,tecnico:String(v.tecnico||'').split(' ')[0],date:v.date,hora:v.hora,end:v.end,s:v.s,entrada:v.entrada,saida:v.saida,qrCheckin:!!v.entrada,servico:v.servico,randomSlots:v.randomSlots,
+   const primeiro=n=>String(n||'').split(' ')[0],chaveDe=n=>String(n||'').trim().toLowerCase()
+   shifts=shifts.map(v=>({id:v.id,loja:v.loja,tecnico:primeiro(v.tecnico),tk:chaveDe(v.tecnico),
+    replacements:(v.replacements||[]).map(r=>({de:primeiro(r.de),deTk:chaveDe(r.de),para:primeiro(r.para),paraTk:chaveDe(r.para),motivo:r.motivo||'',dia:r.dia,origem:r.origem})),
+date:v.date,hora:v.hora,end:v.end,s:v.s,entrada:v.entrada,saida:v.saida,qrCheckin:!!v.entrada,servico:v.servico,randomSlots:v.randomSlots,
     marks:Object.fromEntries(Object.keys(v.marks||{}).map(k=>[k,true])),chamados:(v.chamados||[]).map(a=>({id:a.id,hora:a.hora,cat:a.cat,status:a.status,desc:a.cat}))})).sort((a,b)=>String(b.date).localeCompare(String(a.date)))
   }
   panel.hidden=false
@@ -318,7 +339,7 @@ function save(data,before){
  }
 }
 window.addEventListener('beforeunload',e=>{if(busy||failed){e.preventDefault();e.returnValue=true}})
-window.Cloud={consumo:(egress=null,log=null,storage=null)=>rpc('consumo',{egress_in:egress,log_in:log,storage_in:storage}),faltas:(loja=null,dia=null,motivo=null,obs=null)=>rpc('faltas',{loja_in:loja,dia_in:dia,motivo_in:motivo,obs_in:obs}),statusTecnico:(id=null,valor=null)=>rpc('status',{id_in:id,valor_in:valor}),start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,testes:()=>testes,load:()=>shifts,
+window.Cloud={consumo:(egress=null,log=null,storage=null)=>rpc('consumo',{egress_in:egress,log_in:log,storage_in:storage}),faltas:(loja=null,dia=null,motivo=null,obs=null)=>rpc('faltas',{loja_in:loja,dia_in:dia,motivo_in:motivo,obs_in:obs}),statusTecnico:(id=null,valor=null)=>rpc('status',{id_in:id,valor_in:valor}),start,report:()=>reportData,dashboard:async()=>role!=='painel_cliente'?rpc('dashboard',{}):previa?semTexto(await rpc('dashboard',{})):rpc('cliente_dashboard',{chave:clientAuth.chave,sessao:clientAuth.sessao}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,testes:()=>testes,load:()=>shifts,
  techProfile:()=>access?{id:access.id,usuario:access.usuario,nome:access.nome,loja:access.loja}:null,
  clientLink:()=>clientLinkInfo,
  async check(nome,loja,leitura){

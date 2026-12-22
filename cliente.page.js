@@ -15,9 +15,11 @@ function showApp(sess){
 function draw(){
  const sess=Cloud.session();
  const now=Date.now();
- $('tabs').innerHTML=['Cobertura das Lojas','Chamados nas Lojas'].map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+'</button>').join('');
- $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{page=+b.dataset.pg;f=-1;$('q').value='';draw()});
+ $('tabs').innerHTML=['Cobertura das Lojas','Chamados nas Lojas','Histórico de técnicos','Dashboard'].map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+'</button>').join('');
+ $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(+b.dataset.pg===3){location.href='dashboard.html'+(/[?&]previa/.test(location.search)?'?previa=1':'?cliente=1'+location.hash);return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
  const q=norm($('q').value);
+ $('bRep').hidden=$('bCsv').hidden=page===2;
+ if(page===2){desenharTrocas(q);return}
  if(page===1){
   $('title').textContent='Chamados nas Lojas';
   const all=[];data.forEach(x=>(x.chamados||[]).forEach(c=>all.push({x,c})));
@@ -51,6 +53,51 @@ function draw(){
   rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'</td><td>'+(x.qrCheckin?'<small style="color:var(--green)">✓ Entrada confirmada</small>':'—')+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td><button type="button" data-det="'+i+'">Resumo ›</button></td></tr>').join('')+
   '</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Nenhuma loja encontrada.</p>':'');
  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
+}
+/* ---------- Histórico de técnicos (somente leitura) ---------- */
+const diaBr=d=>String(d||'').split('-').reverse().join('/');
+const comCheckin=()=>data.filter(x=>x.entrada&&!String(x.id||'').startsWith('TST-'));
+// Troca = quem não estava no dia anterior com check-in na loja, somada às substituições registradas.
+function listarTrocas(){
+ const lojas=new Map();
+ comCheckin().forEach(x=>{if(!lojas.has(x.loja))lojas.set(x.loja,new Map());const dias=lojas.get(x.loja);if(!dias.has(x.date))dias.set(x.date,[]);dias.get(x.date).push(x)});
+ const lista=[];
+ lojas.forEach((dias,loja)=>{
+  let antes=null;
+  [...dias.keys()].sort().forEach(dia=>{
+   const hoje=dias.get(dia),chaves=hoje.map(x=>x.tk);
+   hoje.forEach(x=>{
+    const regs=x.replacements||[];
+    regs.forEach(r=>lista.push({loja,dia:r.dia||dia,de:r.de,para:r.para,motivo:r.motivo}));
+    if(antes&&!antes.some(a=>a.tk===x.tk)&&!regs.some(r=>r.paraTk===x.tk)){
+     const saiu=antes.filter(a=>!chaves.includes(a.tk));
+     lista.push({loja,dia,de:(saiu.length?saiu:antes).map(a=>a.tecnico).join(' + '),para:x.tecnico,motivo:''});
+    }
+   });
+   antes=hoje;
+  });
+ });
+ return lista.sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||a.loja.localeCompare(b.loja,'pt-BR'));
+}
+function linhaDoTempo(loja){
+ const lista=comCheckin().filter(x=>x.loja===loja).sort((a,b)=>a.date.localeCompare(b.date)||String(a.entrada).localeCompare(String(b.entrada)));
+ box.className='';
+ box.innerHTML=closeBtn+'<h2>'+esc(loja)+'</h2><p style="color:var(--muted)">Quem fez check-in em cada dia</p><table><thead><tr><th>Dia</th><th>Técnico</th><th>Chamados</th></tr></thead><tbody>'+
+  lista.map(x=>'<tr><td>'+esc(diaBr(x.date))+'</td><td>'+esc(x.tecnico)+'</td><td>'+(x.chamados||[]).length+'</td></tr>').join('')+'</tbody></table>';
+ box.showModal();
+}
+function desenharTrocas(q){
+ $('title').textContent='Histórico de técnicos por loja';
+ const todas=listarTrocas(),todasLojas=[...new Set(comCheckin().map(x=>x.loja))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+ const vistas=todas.filter(t=>!q||norm([t.loja,t.de,t.para,t.motivo,diaBr(t.dia)].join(' ')).includes(q));
+ const lojas=todasLojas.filter(l=>!q||norm(l+' '+comCheckin().filter(x=>x.loja===l).map(x=>x.tecnico).join(' ')).includes(q));
+ $('cards').innerHTML=[['Trocas no período',todas.length],['Lojas com troca',new Set(todas.map(t=>t.loja)).size]].map(([n,v])=>'<button>'+n+'<b>'+String(v).padStart(2,'0')+'</b></button>').join('');
+ $('count').textContent='Trocas ('+vistas.length+')';
+ $('grid').innerHTML='<table><thead><tr><th>Data</th><th>Loja</th><th>Saiu</th><th>Entrou</th><th>Motivo</th><th></th></tr></thead><tbody>'+
+  vistas.map(t=>'<tr><td>'+esc(diaBr(t.dia))+'</td><td><b>'+esc(t.loja)+'</b></td><td>'+esc(t.de)+'</td><td><b>'+esc(t.para)+'</b></td><td style="white-space:normal">'+esc(t.motivo||'—')+'</td><td><button type="button" data-tempo="'+esc(t.loja)+'">Linha do tempo</button></td></tr>').join('')+
+  '</tbody></table>'+(!vistas.length?'<p style="padding:24px;text-align:center">Nenhuma troca encontrada.</p>':'')+
+  '<h3 style="padding:0 18px">Histórico por loja</h3><p style="padding:0 18px 18px;display:flex;flex-wrap:wrap;gap:8px">'+lojas.map(l=>'<button type="button" data-tempo="'+esc(l)+'">'+esc(l)+'</button>').join('')+'</p>';
+ $('grid').querySelectorAll('[data-tempo]').forEach(b=>b.onclick=()=>linhaDoTempo(b.dataset.tempo));
 }
 function openDetail(i){
  const x=data[i],d=C.shiftDiag(x,Date.now()),h=C.shiftHours(x,Date.now());
