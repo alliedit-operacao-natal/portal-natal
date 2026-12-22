@@ -471,6 +471,7 @@ function draw(){
  $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===2&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
  $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(PAGES[+b.dataset.pg]==='Dashboard'){location.href='dashboard.html';return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
  $('sdRats').hidden=page!==0;$('sdRand').hidden=true;$('sdAll').hidden=true;$('sdCsv').hidden=page===1||page>3;$('sdRep').hidden=page===1||page>3;$('add').hidden=page!==4;
+ $('cards').className=page===0?'quatro':'';
  $('sdBanner').hidden=!sdNotice;
  if(sdNotice){$('sdBanner').innerHTML='<div class="sd-ok-bar"><span>✓ '+esc(sdNotice)+'</span><button type="button" id="clsNot">Fechar</button></div>';$('clsNot').onclick=()=>{sdNotice='';draw()}}
 
@@ -607,9 +608,9 @@ function draw(){
  const en=data.map((x,i)=>({x,i,d:C.shiftDiag(x,now)})).filter(({x,d})=>x.date===dia).filter(({x,d})=>!q||norm(x.loja+' '+x.id+' '+x.tecnico+' '+d.label).includes(q));
  const isIn=d=>['active','cp_wait','break','break_over','cp_fail'].includes(d.kind),isLA=d=>['late','absent'].includes(d.kind),isCp=d=>['cp_fail','cp_wait','break_over'].includes(d.kind)||d.fraudCount>0;
  const faltas=faltasDoDia(dia).filter(x=>!q||norm(x.loja+' '+x.tecnico+' falta').includes(q)),faltasVistas=f<0||f===1?faltas:[];
- $('cards').innerHTML=[['Lojas na Operação',en.length],['Técnicos em Loja',en.filter(o=>isIn(o.d)).length],['Atrasos / Faltas',en.filter(o=>isLA(o.d)).length+faltas.length],['Alertas Checkpoint / QR',en.filter(o=>isCp(o.d)).length],['Turnos Concluídos',en.filter(o=>o.d.kind==='done').length]].map(([t,n],i)=>'<button class="'+(f===i-1?'on':'')+'" data-f="'+(i-1)+'">'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
+ $('cards').innerHTML=[['Lojas na Operação',en.length],['Técnicos em Loja',en.filter(o=>isIn(o.d)).length],['Atrasos / Faltas',en.filter(o=>isLA(o.d)).length+faltas.length],['Turnos Concluídos',en.filter(o=>o.d.kind==='done').length,3]].map(([t,n,v],i)=>'<button class="'+(f===(v??i-1)?'on':'')+'" data-f="'+(v??i-1)+'">'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
  $('cards').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});
- const rows=en.filter(({d})=>f<0||(f===0&&isIn(d))||(f===1&&isLA(d))||(f===2&&isCp(d))||(f===3&&d.kind==='done'));
+ const rows=en.filter(({d})=>f<0||(f===0&&isIn(d))||(f===1&&isLA(d))||(f===3&&d.kind==='done'));
  $('count').textContent='Plantões ('+rows.length+')'+(faltasVistas.length?' · Faltas ('+faltasVistas.length+')':'');
  $('grid').innerHTML='<table><thead><tr><th>Loja / Plantão</th><th>Técnico</th><th>Entrada / Janela</th><th>Chamados</th><th>Status</th><th></th><th></th></tr></thead><tbody>'+rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'<br>'+C.contactBtns(x,d,true)+'</td><td>'+(x.entrada?'<b>'+fmtHm(Date.parse(x.entrada))+'</b>':'Prev. '+esc(x.hora))+'<small>'+esc(x.hora)+' – '+esc(x.end||'—')+'</small></td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td>'+(RAT.concluida(x)?'<button type="button" class="sd-tool" data-rat="'+i+'" style="white-space:nowrap;border:1px solid var(--ink,#000);border-radius:8px;padding:6px 14px;color:var(--ink,#000);background:#fff">Gerar RAT</button>':'')+'</td><td>'+(d.canSendCp?'<button type="button" class="act-cp" data-cp="'+i+'">⚡ Checkpoint</button>':'')+'<button type="button" data-det="'+i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
  $('grid').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>sendManualCheckpoint(+b.dataset.cp,false));
