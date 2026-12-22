@@ -121,7 +121,7 @@ function listarTrocas(){
    const hoje=dias.get(dia),nomes=hoje.map(o=>o.x.tecnico);
    hoje.forEach(({x,i})=>{
     const regs=x.replacements||[];
-    regs.forEach(r=>lista.push({loja,dia,i,de:r.de,para:r.para,motivo:r.motivo||'',detectada:r.origem==='deteccao'}));
+    regs.forEach(r=>lista.push({loja,dia:r.dia||dia,i,de:r.de,para:r.para,motivo:r.motivo||'',detectada:r.origem==='deteccao',manual:r.origem==='manual'}));
     if(antes&&!antes.includes(x.tecnico)&&!regs.some(r=>r.para===x.tecnico))
      lista.push({loja,dia,i,de:antes.filter(n=>!nomes.includes(n)).join(' + ')||antes.join(' + '),para:x.tecnico,motivo:'',detectada:true});
    });
@@ -130,6 +130,7 @@ function listarTrocas(){
  });
  return lista.sort((a,b)=>b.dia.localeCompare(a.dia)||a.loja.localeCompare(b.loja,'pt-BR'));
 }
+const origemTroca=t=>t.manual?'Informada pela Coordenação':t.detectada?'Detectada no check-in':'Botão Substituir';
 function informarMotivo(t,motivo){
  const x=data[t.i];if(!x||!motivo||motivo===t.motivo)return;
  x.replacements??=[];
@@ -153,13 +154,13 @@ function desenharTrocas(q){
  const opcoes=atual=>'<option value="">Informar motivo</option>'+(atual&&!MOTIVOS.includes(atual)?[atual,...MOTIVOS]:MOTIVOS).map(m=>'<option'+(m===atual?' selected':'')+'>'+esc(m)+'</option>').join('');
  $('grid').innerHTML='<div style="padding:10px 18px;border-bottom:1px solid var(--line);text-align:right"><button type="button" class="sd-tool" id="csvTrocas">⬇ Exportar CSV</button></div>'+
   '<table><thead><tr><th>Data</th><th>Loja</th><th>Saiu</th><th>Entrou</th><th>Motivo</th><th>Origem</th><th></th></tr></thead><tbody>'+
-  vistas.map((t,n)=>'<tr><td>'+esc(diaBr(t.dia))+'</td><td><b>'+esc(t.loja)+'</b></td><td style="white-space:normal">'+esc(t.de)+'</td><td style="white-space:normal"><b>'+esc(t.para)+'</b></td><td><select data-motivo="'+n+'" aria-label="Motivo da troca em '+esc(t.loja)+'" style="width:auto;margin:0;padding:4px 8px;font-size:12px">'+opcoes(t.motivo)+'</select></td><td><em class="'+(t.detectada?'s0':'s3')+'">'+(t.detectada?'Detectada no check-in':'Botão Substituir')+'</em></td><td><button type="button" data-tempo="'+n+'">Linha do tempo</button></td></tr>').join('')+
+  vistas.map((t,n)=>'<tr><td>'+esc(diaBr(t.dia))+'</td><td><b>'+esc(t.loja)+'</b></td><td style="white-space:normal">'+esc(t.de)+'</td><td style="white-space:normal"><b>'+esc(t.para)+'</b></td><td><select data-motivo="'+n+'" aria-label="Motivo da troca em '+esc(t.loja)+'" style="width:auto;margin:0;padding:4px 8px;font-size:12px">'+opcoes(t.motivo)+'</select></td><td><em class="'+(t.detectada||t.manual?'s0':'s3')+'">'+(origemTroca(t))+'</em></td><td><button type="button" data-tempo="'+n+'">Linha do tempo</button></td></tr>').join('')+
   '</tbody></table>'+(!vistas.length?'<p style="padding:24px;text-align:center">Nenhuma troca encontrada.</p>':'');
  $('grid').querySelectorAll('[data-motivo]').forEach(e=>e.onchange=()=>{const t=vistas[+e.dataset.motivo],v=e.value;e.blur();informarMotivo(t,v)});
  $('grid').querySelectorAll('[data-tempo]').forEach(b=>b.onclick=()=>linhaDoTempo(vistas[+b.dataset.tempo].loja));
  $('csvTrocas').onclick=()=>{
   const cel=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replaceAll('"','""')+'"';
-  const csv=[['Data','Loja','Saiu','Entrou','Motivo','Origem'],...vistas.map(t=>[diaBr(t.dia),t.loja,t.de,t.para,t.motivo,t.detectada?'Detectada no check-in':'Botão Substituir'])].map(l=>l.map(cel).join(';')).join('\r\n');
+  const csv=[['Data','Loja','Saiu','Entrou','Motivo','Origem'],...vistas.map(t=>[diaBr(t.dia),t.loja,t.de,t.para,t.motivo,origemTroca(t)])].map(l=>l.map(cel).join(';')).join('\r\n');
   
   sdNotice='Exportado '+C.downloadCsv('\uFEFF'+csv,'trocas-de-tecnico');draw();
  };
