@@ -240,8 +240,9 @@ function historicoTecnico(t){
  box.showModal();
 }
 /* ---------- Comparativo WhatsApp x chamados do portal ---------- */
-// O arquivo exportado é lido só neste navegador: não é enviado nem guardado.
+// O arquivo é lido neste navegador. Só as mensagens dos técnicos cadastrados vão para o histórico (acesso da gestão).
 const ZAP_TEMAS=[
+ ['Energia',/energia|sem luz|queda de luz/],
  ['Impressora',/impress|etiqueta|zebra|bematech|cupom/],
  ['Pinpad / pagamento',/pin ?pad|maquininha|sitef|\btef\b|pagamento|cartao|\bpix\b/],
  ['PDV / caixa',/\bpdvs?\b|\bcaixas?\b|gaveta|\blinx\b|sistema/],
@@ -249,7 +250,7 @@ const ZAP_TEMAS=[
  ['Leitor / coletor',/leitor|scanner|coletor|\bbip/],
  ['Computador / periféricos',/monitor|teclado|mouse|\btela\b|computador|notebook|desktop|nobreak|\btv\b|\bsom\b|telefone|celular|iphone|ipad|tablet|mobile|\bfonte\b/]
 ];
-const ZAP_PROBLEMA=/problema|\berro|nao (esta |ta )?(funcion|lig|imprim|le\b|lendo|conect|abr|pega|passa|carreg|reconhec)|sem (internet|rede|conex|sinal|imprimir|funcionar|ligar)|travad|travand|travou|\bcaiu|caindo|queimad|quebrad|defeito|parou|parad|\blent[oa]|off-?line|fora do ar|falha|trocar|substitu/;
+const ZAP_PROBLEMA=/problema|\berro|nao (esta |ta )?(funcion|lig|imprim|le\b|lendo|conect|abr|pega|passa|carreg|reconhec)|sem (internet|rede|conex|sinal|imprimir|funcionar|ligar)|travad|travand|travou|\bcaiu|caindo|queimad|quebrad|defeito|parou|parad|\blent[oa]|off-?line|fora do ar|falha|trocar|substitu|sem (energia|luz)|queda de (energia|luz)|reinici|voltou (ao|a) (normal|funcionar)|normaliz(ou|ado|ada)/;
 const ZAP_APP=/clico no link|localizacao|check-?\s?in|check-?\s?out|\blogin|\bsenha|\bportal\b|\brat\b|expediente/;
 const zapTemas=t=>ZAP_TEMAS.filter(([,re])=>re.test(t)).map(([n])=>n);
 function zapLer(texto){
@@ -263,16 +264,19 @@ function zapLer(texto){
  });
  return msgs.filter(x=>x.de);
 }
-// Mensagens seguidas da mesma pessoa sobre o mesmo assunto contam como um pedido só.
+// Assuntos de uma mensagem que relata um problema; lista vazia quando não é uma solicitação.
+function zapDetecta(texto){
+ const t=norm(texto).replace(/(sem|nenhum) (nenhum )?(problema|falha|erro|imprevisto)s?/g,''),temas=zapTemas(t);
+ return ZAP_PROBLEMA.test(t)&&!ZAP_APP.test(t)?temas:[];
+}
+// Mensagens seguidas sobre o mesmo assunto contam como uma solicitação só.
 function zapPedidos(msgs){
- const pedidos=[],ultimo=new Map();
+ const pedidos=[];
  msgs.forEach(m=>{
-  const t=norm(m.texto).replace(/(sem|nenhum) (nenhum )?(problema|falha|erro)s?/g,''),temas=zapTemas(t);
-  if(!temas.length||!ZAP_PROBLEMA.test(t)||ZAP_APP.test(t))return;
-  const a=ultimo.get(m.de);
-  if(a&&a.dia===m.dia&&m.min-a.fim<=15&&temas.some(n=>a.temas.includes(n))){a.texto+=' / '+m.texto.trim();a.fim=m.min;temas.forEach(n=>{if(!a.temas.includes(n))a.temas.push(n)});return}
-  const p={de:m.de,dia:m.dia,hora:m.hora,fim:m.min,temas,texto:m.texto.trim()};
-  pedidos.push(p);ultimo.set(m.de,p);
+  const temas=zapDetecta(m.t);if(!temas.length)return;
+  const min=+m.h.slice(0,2)*60+ +m.h.slice(3),a=pedidos.at(-1);
+  if(a&&min-a.fim<=15&&temas.some(n=>a.temas.includes(n))){a.msgs.push(m);a.fim=min;temas.forEach(n=>{if(!a.temas.includes(n))a.temas.push(n)});return}
+  pedidos.push({fim:min,temas,msgs:[m]});
  });
  return pedidos;
 }
@@ -283,61 +287,82 @@ function zapQuem(remetente,equipe){
  const n=norm(remetente);
  return equipe.find(t=>{const nome=norm(t.name),p=nome.split(' ');return n===nome||n===p[0]+' '+p.at(-1)||n===p[0]+' '+p[1]});
 }
-function zapComparar(msgs,equipe,chamados,de,ate){
- const linhas=new Map(),fora=new Set();
- zapPedidos(msgs.filter(m=>m.dia>=de&&m.dia<=ate)).forEach(p=>{
-  const t=zapQuem(p.de,equipe);if(!t){fora.add(p.de);return}
-  if(!linhas.has(t.id))linhas.set(t.id,{t,pedidos:[]});
-  linhas.get(t.id).pedidos.push(p);
+// Junta as mensagens de cada técnico por dia, no formato guardado no histórico.
+function zapItens(msgs,equipe,de,ate){
+ const dias=new Map();
+ msgs.filter(m=>m.dia>=de&&m.dia<=ate).forEach(m=>{
+  const t=zapQuem(m.de,equipe);if(!t)return;
+  const k=m.dia+'|'+t.id;
+  if(!dias.has(k))dias.set(k,{dia:m.dia,tecnico:t.id,msgs:[]});
+  dias.get(k).msgs.push({h:m.hora,t:m.texto.trim().slice(0,1000)});
  });
- const lista=[...linhas.values()].map(l=>{
-  const meus=chamados.filter(c=>norm(c.tecnico)===norm(l.t.name)&&c.dia>=de&&c.dia<=ate);
-  // cada chamado do portal cobre no máximo um pedido do grupo
-  const usados=new Set();
-  const sem=l.pedidos.filter(p=>{
-   const c=meus.find(c=>!usados.has(c)&&c.dia===p.dia&&c.temas.some(n=>p.temas.includes(n)));
+ return [...dias.values()];
+}
+function zapComparar(historico,equipe,chamados,de,ate){
+ const lista=[];
+ historico.filter(d=>d.dia>=de&&d.dia<=ate).forEach(d=>{
+  const t=equipe.find(t=>t.id===d.tecnico);if(!t)return;
+  const meus=chamados.filter(c=>norm(c.tecnico)===norm(t.name)&&c.dia===d.dia);
+  // cada chamado do portal cobre no máximo uma solicitação do grupo
+  const usados=new Set(),pedidos=zapPedidos(d.msgs);
+  const sem=pedidos.filter(p=>{
+   const c=meus.find(c=>!usados.has(c)&&c.temas.some(n=>p.temas.includes(n)));
    if(c)usados.add(c);return !c;
   });
-  return {t:l.t,pedidos:l.pedidos.length,portal:meus.length,sem,situacao:!sem.length?'Em dia':!meus.length?'Não registra no portal':'Registra só parte'};
+  const situacao=!pedidos.length?(meus.length?'Em dia':'Só mensagens'):!sem.length?'Em dia':!meus.length?'Não registra no portal':'Registra só parte';
+  lista.push({t,dia:d.dia,msgs:d.msgs,pedidos,portal:meus.length,sem,situacao});
  });
- lista.sort((a,b)=>b.sem.length-a.sem.length||a.t.name.localeCompare(b.t.name,'pt-BR'));
- return {lista,fora:fora.size};
+ return lista.sort((a,b)=>b.dia.localeCompare(a.dia)||b.sem.length-a.sem.length||b.msgs.length-a.msgs.length||a.t.name.localeCompare(b.t.name,'pt-BR'));
 }
-let zapMsgs=null;
+let zapHistorico=[];
 function zapChamados(){
  const lista=[];
  visitasReais().forEach(({x})=>(x.chamados||[]).forEach(c=>lista.push({tecnico:x.tecnico,dia:x.date,temas:zapTemas(norm([c.cat,c.equip,c.desc].join(' ')))})));
  return lista;
 }
+const zapEquipe=()=>{const testes=Cloud.testes?.()||new Set();return Cloud.directory().filter(t=>!testes.has(t.id))};
+const zapTexto=t=>t==='<Mídia oculta>'?'[foto, vídeo ou áudio: conteúdo não lido]':t;
 function abrirZap(){
  box.className='wide';
- box.innerHTML=closeBtn+'<h2>WhatsApp × chamados do portal</h2><p style="color:var(--muted)">No grupo do WhatsApp, use <b>Exportar conversa → Sem mídia</b> e escolha o arquivo .txt. Ele é lido somente neste computador.</p>'+
-  '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label>Conversa (.txt)<input type="file" id="zapArq" accept=".txt,text/plain"></label><label>De<input type="date" id="zapDe" value="2026-12-19"></label><label>Até<input type="date" id="zapAte" value="'+today()+'"></label></div><p id="zapErro" role="alert" style="color:var(--red)"></p><div id="zapRes"></div>';
+ box.innerHTML=closeBtn+'<h2>Comparativo de solicitações</h2><p style="color:var(--muted)">Para atualizar, no grupo do WhatsApp use <b>Exportar conversa → Sem mídia</b> e escolha o arquivo .txt. As mensagens dos técnicos ficam guardadas no histórico do portal, visível só para a gestão.</p>'+
+  '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label>Conversa (.txt)<input type="file" id="zapArq" accept=".txt,text/plain"></label><label>De<input type="date" id="zapDe" value="2026-12-19"></label><label>Até<input type="date" id="zapAte" value="'+today()+'"></label></div><p id="zapErro" role="alert" style="color:var(--red)"></p><p id="zapOk" role="status" style="color:var(--green,#1B7F3B)"></p><div id="zapRes">Carregando o histórico…</div>';
  box.showModal();
+ zapHistorico=[];
+ const falhou=(m,e)=>{if($('zapErro'))$('zapErro').textContent=m+' '+(e?.message||'')};
  $('zapArq').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  zapMsgs=zapLer(await f.text());mostrarZap();
+  $('zapErro').textContent='';$('zapOk').textContent='';
+  const msgs=zapLer(await f.text());
+  if(!msgs.length)return falhou('Não reconheci mensagens neste arquivo. Use a conversa exportada em .txt.');
+  const itens=zapItens(msgs,zapEquipe(),$('zapDe').value,$('zapAte').value);
+  if(!itens.length)return falhou('Nenhuma mensagem de técnico cadastrado no período escolhido.');
+  try{zapHistorico=await Cloud.comparativo(itens);$('zapOk').textContent='Salvo no histórico. Conversa lida até '+diaBr(msgs.at(-1).dia)+'.'}
+  catch(erro){zapHistorico=itens;falhou('Mostrando o arquivo, mas NÃO foi salvo no histórico.',erro)}
+  mostrarZap();
  };
- $('zapDe').onchange=$('zapAte').onchange=()=>{if(zapMsgs)mostrarZap()};
- zapMsgs=null;
+ $('zapDe').onchange=$('zapAte').onchange=mostrarZap;
+ Cloud.comparativo().then(h=>{if($('zapArq')&&!zapHistorico.length){zapHistorico=h;mostrarZap()}},e=>{if(!zapHistorico.length){$('zapRes').innerHTML='';falhou('Não foi possível ler o histórico.',e)}});
 }
 function mostrarZap(){
- const erro=$('zapErro');erro.textContent='';
- if(!zapMsgs.length){$('zapRes').innerHTML='';return erro.textContent='Não reconheci mensagens neste arquivo. Use a conversa exportada em .txt.'}
- const testes=Cloud.testes?.()||new Set(),equipe=Cloud.directory().filter(t=>!testes.has(t.id));
- const {lista,fora}=zapComparar(zapMsgs,equipe,zapChamados(),$('zapDe').value,$('zapAte').value);
- const fim=zapMsgs.at(-1).dia,cls={'Não registra no portal':'s2','Registra só parte':'s1','Em dia':'s3'};
- $('zapRes').innerHTML='<p>Conversa lida até <b>'+esc(diaBr(fim))+'</b>. Técnicos com pedido no grupo: <b>'+lista.length+'</b> · remetentes com pedido que não são técnicos cadastrados: <b>'+fora+'</b>.</p>'+
+ const lista=zapComparar(zapHistorico,zapEquipe(),zapChamados(),$('zapDe').value,$('zapAte').value);
+ const cls={'Não registra no portal':'s2','Registra só parte':'s1','Em dia':'s3','Só mensagens':'s0'};
+ if(!lista.length){$('zapRes').innerHTML='<p style="text-align:center">Nada no histórico para este período.</p>';return}
+ const soma=f=>lista.reduce((n,l)=>n+f(l),0);
+ $('zapRes').innerHTML='<p>Mensagens de técnicos: <b>'+soma(l=>l.msgs.length)+'</b> · solicitações identificadas: <b>'+soma(l=>l.pedidos.length)+'</b> · chamados no portal: <b>'+soma(l=>l.portal)+'</b> · solicitações sem chamado: <b>'+soma(l=>l.sem.length)+'</b></p>'+
   '<div class="sd-actions"><button type="button" id="zapCsv">⬇ Exportar CSV</button></div>'+
-  '<div style="overflow:auto"><table><thead><tr><th>Técnico</th><th>Loja</th><th>Pedidos no grupo</th><th>Chamados no portal</th><th>Sem chamado</th><th>Situação</th></tr></thead><tbody>'+
-  lista.map(l=>'<tr><td style="white-space:normal"><b>'+esc(l.t.name)+'</b></td><td style="white-space:normal">'+esc(l.t.store)+'</td><td>'+l.pedidos+'</td><td>'+l.portal+'</td><td><b>'+l.sem.length+'</b></td><td><em class="'+cls[l.situacao]+'">'+l.situacao+'</em></td></tr>'+
-   (l.sem.length?'<tr><td colspan="6" style="white-space:normal"><details><summary>Ver mensagens sem chamado ('+l.sem.length+')</summary>'+l.sem.map(p=>'<p><b>'+esc(diaBr(p.dia))+' '+esc(p.hora)+' · '+esc(p.temas.join(', '))+'</b><br>'+esc(p.texto.slice(0,400))+'</p>').join('')+'</details></td></tr>':'')).join('')+
-  '</tbody></table></div>'+(!lista.length?'<p style="text-align:center">Nenhum pedido de técnico encontrado no período.</p>':'')+
-  '<p style="color:var(--muted);font-size:12px">A leitura é automática, por palavras-chave: confira as mensagens antes de cobrar o técnico.</p>';
+  '<div style="overflow:auto"><table><thead><tr><th>Dia</th><th>Técnico / Loja</th><th>Mensagens no grupo</th><th>Solicitações</th><th>Chamados no portal</th><th>Sem chamado</th><th>Situação</th></tr></thead><tbody>'+
+  lista.map(l=>'<tr><td>'+esc(diaBr(l.dia))+'</td><td style="white-space:normal"><b>'+esc(l.t.name)+'</b><small>'+esc(l.t.store)+'</small></td><td>'+l.msgs.length+'</td><td>'+l.pedidos.length+'</td><td>'+l.portal+'</td><td><b>'+l.sem.length+'</b></td><td><em class="'+cls[l.situacao]+'">'+l.situacao+'</em></td></tr>'+
+   '<tr><td colspan="7" style="white-space:normal"><details><summary>Ver mensagens do dia ('+l.msgs.length+')</summary>'+l.msgs.map(m=>{
+     const p=l.pedidos.find(p=>p.msgs.includes(m));
+     return '<p style="white-space:pre-wrap;margin:6px 0"><b>'+esc(m.h)+'</b> '+(p?'<em class="'+(l.sem.includes(p)?'s2':'s3')+'">'+(l.sem.includes(p)?'Sem chamado':'Registrado')+' · '+esc(p.temas.join(', '))+'</em> ':'')+esc(zapTexto(m.t))+'</p>';
+    }).join('')+'</details></td></tr>').join('')+
+  '</tbody></table></div>'+
+  '<p style="color:var(--muted);font-size:12px">As solicitações são identificadas por palavras-chave: abra as mensagens do dia para conferir antes de cobrar o técnico.</p>';
  $('zapCsv').onclick=()=>{
   const cel=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replaceAll('"','""')+'"';
-  const csv=[['Técnico','Loja','Situação','Data','Hora','Assunto','Mensagem sem chamado'],...lista.flatMap(l=>(l.sem.length?l.sem:[null]).map(p=>[l.t.name,l.t.store,l.situacao,p?diaBr(p.dia):'',p?p.hora:'',p?p.temas.join(', '):'',p?p.texto:'']))].map(r=>r.map(cel).join(';')).join('\r\n');
-  C.downloadCsv('﻿'+csv,'whatsapp-x-portal');
+  const csv=[['Dia','Técnico','Loja','Situação','Mensagens no grupo','Solicitações','Chamados no portal','Sem chamado','Hora','Mensagem','Classificação'],
+   ...lista.flatMap(l=>l.msgs.map(m=>{const p=l.pedidos.find(p=>p.msgs.includes(m));return [diaBr(l.dia),l.t.name,l.t.store,l.situacao,l.msgs.length,l.pedidos.length,l.portal,l.sem.length,m.h,zapTexto(m.t),p?(l.sem.includes(p)?'Sem chamado':'Registrado'):'']}))].map(r=>r.map(cel).join(';')).join('\r\n');
+  C.downloadCsv('\uFEFF'+csv,'comparativo-de-solicitacoes');
  };
 }
 /* ---------- Exportação de todas as RATs: um PDF por plantão, em um ZIP ---------- */
