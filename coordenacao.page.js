@@ -4,7 +4,7 @@ Cloud.start('coordenacao',function(){
 const Auth=window.AuthGate,C=window.SephoraCore,{$,esc,norm,digits,phoneFmt,cpfFmt,fmtHm,today,key}=C;
 const ROLE='coordenacao',PAGES=['Operação ao vivo','Lista de presença','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Histórico de técnicos','Dashboard'];
 const box=$('box'),closeBtn='<button style="float:right" data-close-dialog>Fechar</button>';
-let data=[],snapshot='',page=0,f=-1,sdNotice='';
+let data=[],snapshot='',page=0,f=-1,sdNotice='',diaFiltro='';// vazio = dia de hoje, inclusive após a virada da meia-noite
 
 function persist(){Cloud.save(data,snapshot);snapshot=JSON.stringify(data)}
 function showApp(sess){
@@ -325,8 +325,9 @@ function draw(){
   ligarStatus($('grid'));
   return;
  }
- $('title').textContent='Operação ao vivo (Coordenação)';
- const en=data.map((x,i)=>({x,i,d:C.shiftDiag(x,now)})).filter(({x,d})=>!q||norm(x.loja+' '+x.id+' '+x.tecnico+' '+d.label).includes(q));
+ const dia=diaFiltro||today();
+ $('title').textContent=dia===today()?'Operação ao vivo (Coordenação)':'Operação em '+dia.split('-').reverse().join('/')+' (Coordenação)';
+ const en=data.map((x,i)=>({x,i,d:C.shiftDiag(x,now)})).filter(({x,d})=>x.date===dia).filter(({x,d})=>!q||norm(x.loja+' '+x.id+' '+x.tecnico+' '+d.label).includes(q));
  const isIn=d=>['active','cp_wait','break','break_over','cp_fail'].includes(d.kind),isLA=d=>['late','absent'].includes(d.kind),isCp=d=>['cp_fail','cp_wait','break_over'].includes(d.kind)||d.fraudCount>0;
  $('cards').innerHTML=[['Lojas na Operação',en.length],['Técnicos em Loja',en.filter(o=>isIn(o.d)).length],['Atrasos / Faltas',en.filter(o=>isLA(o.d)).length],['Alertas Checkpoint / QR',en.filter(o=>isCp(o.d)).length],['Turnos Concluídos',en.filter(o=>o.d.kind==='done').length]].map(([t,n],i)=>'<button class="'+(f===i-1?'on':'')+'" data-f="'+(i-1)+'">'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
  $('cards').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});
@@ -335,12 +336,16 @@ function draw(){
  $('grid').innerHTML='<table><thead><tr><th>Loja / Plantão</th><th>Técnico</th><th>Entrada / Janela</th><th>Chamados</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'<br>'+C.contactBtns(x,d,true)+'</td><td>'+(x.entrada?'<b>'+fmtHm(Date.parse(x.entrada))+'</b>':'Prev. '+esc(x.hora))+'<small>'+esc(x.hora)+' – '+esc(x.end||'—')+'</small></td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td>'+(d.canSendCp?'<button type="button" class="act-cp" data-cp="'+i+'">⚡ Checkpoint</button>':'')+'<button type="button" data-det="'+i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
  $('grid').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>sendManualCheckpoint(+b.dataset.cp,false));
  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
+ $('grid').insertAdjacentHTML('afterbegin','<div style="padding:10px 18px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end"><label for="diaOp" style="margin:0">Data</label><input type="date" id="diaOp" value="'+dia+'" max="'+today()+'" style="width:auto;margin:0">'+(dia!==today()?'<button type="button" class="sd-tool" id="diaHoje">Voltar para hoje</button>':'')+'</div>');
+ if(!rows.length)$('grid').insertAdjacentHTML('beforeend','<p style="padding:24px;text-align:center">Nenhum plantão nesta data.</p>');
+ $('diaOp').onchange=e=>{const v=e.target.value;diaFiltro=v===today()?'':v;f=-1;e.target.blur();draw()};
+ if($('diaHoje'))$('diaHoje').onclick=()=>{diaFiltro='';f=-1;draw()};
 }
 
 $('sdRand').onclick=dispatchRandom;$('sdAll').onclick=dispatchAll;
 $('add').onclick=()=>staffForm();
 $('sdCsv').onclick=()=>{const fn=C.downloadCsv(C.buildDailyCsv(data,Date.now(),false),'fechamento-coordenacao');sdNotice='Exportado '+fn;draw()};
-$('sdRep').onclick=openReport;$('sdRats').onclick=()=>RAT.abrir(data.filter(x=>x.date===today()),Cloud.directory());$('q').oninput=draw;
+$('sdRep').onclick=openReport;$('sdRats').onclick=()=>RAT.abrir(data.filter(x=>x.date===(diaFiltro||today())),Cloud.directory());$('q').oninput=draw;
 showApp(Cloud.session());
 setInterval(async()=>{
  if(box.open||document.activeElement?.matches('input,textarea,select'))return;
