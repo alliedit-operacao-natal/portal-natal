@@ -415,15 +415,54 @@ function todasAsFaltas(){
  for(let d=today();d>=INICIO_OPERACAO;d=new Date(Date.parse(d+'T12:00:00Z')-86400000).toISOString().slice(0,10))lista.push(...faltasDoDia(d));
  return lista;
 }
+const MOTIVOS_FALTA=['Atestado médico','Problema de transporte','Troca de técnico','Sem acesso ao portal','Esteve na loja sem fazer check-in','Não compareceu sem aviso','Loja sem atendimento no dia','Outro'];
+let justificativas=null,faltasErro='',faltasPedido=false;
+const chaveFalta=x=>x.loja.slice(0,4)+'|'+x.dia;
+function carregarFaltas(){
+ faltasPedido=true;
+ Cloud.faltas().then(m=>{justificativas=m||{};faltasErro='';draw()},e=>{faltasErro=e.message;draw()});
+}
+// o que o portal sabe sobre a falta, sem depender de quem justifica
+function situacaoFalta(x){
+ const cadastrado=Cloud.directory().some(t=>norm(t.name)===norm(x.tecnico.split(' / ')[0]));
+ return cadastrado?'Sem check-in':'Sem cadastro no portal';
+}
+function motivoFalta(x){
+ const j=justificativas?.[chaveFalta(x)];
+ return j?'<b>'+esc(j.motivo)+'</b>'+(j.obs?'<small style="white-space:normal">'+esc(j.obs)+'</small>':''):'<span style="color:var(--muted)">Sem justificativa</span>';
+}
+const botaoFalta=x=>'<button type="button" class="sd-tool" data-just="'+esc(chaveFalta(x))+'" style="white-space:nowrap">'+(justificativas?.[chaveFalta(x)]?'Editar':'Justificar')+'</button>';
+function ligarJustificar(area,lista,voltar){
+ area.querySelectorAll('[data-just]').forEach(b=>b.onclick=()=>justificarFalta(lista.find(x=>chaveFalta(x)===b.dataset.just),voltar));
+}
+function justificarFalta(x,voltar){
+ const j=justificativas?.[chaveFalta(x)]||{};
+ box.className='';
+ box.innerHTML=closeBtn+'<h2>Justificar falta</h2><p>'+esc(diaBr(x.dia))+' · '+esc(x.loja)+'<br>'+esc(x.tecnico)+' · '+situacaoFalta(x)+'</p>'+
+  '<form id="formFalta"><label>Motivo<select id="faltaMotivo" required><option value="">Selecione</option>'+MOTIVOS_FALTA.map(m=>'<option'+(m===j.motivo?' selected':'')+'>'+m+'</option>').join('')+'</select></label>'+
+  '<label>Justificativa (opcional)<textarea id="faltaObs" maxlength="300" rows="4">'+esc(j.obs||'')+'</textarea></label>'+
+  '<p id="faltaErro" role="alert" style="color:var(--red)">'+(justificativas?'':esc('Não foi possível ler as justificativas: '+faltasErro))+'</p>'+
+  '<div class="sd-actions"><button type="submit"'+(justificativas?'':' disabled')+'>Salvar</button>'+(j.motivo?'<button type="button" id="faltaRemover">Remover justificativa</button>':'')+'</div></form>';
+ if(!box.open)box.showModal();
+ const gravar=(motivo,obs)=>{
+  const botoes=[...box.querySelectorAll('#formFalta button')];botoes.forEach(b=>b.disabled=true);
+  Cloud.faltas(x.loja.slice(0,4),x.dia,motivo,obs).then(m=>{justificativas=m||{};faltasErro='';draw();if(voltar)voltar();else box.close()},
+   e=>{botoes.forEach(b=>b.disabled=false);$('faltaErro').textContent='Não foi possível salvar: '+e.message});
+ };
+ $('formFalta').onsubmit=e=>{e.preventDefault();gravar($('faltaMotivo').value,$('faltaObs').value.trim())};
+ if($('faltaRemover'))$('faltaRemover').onclick=()=>gravar('','');
+}
 function abrirFaltas(){
- const lista=todasAsFaltas();
+ if(!faltasPedido||faltasErro)carregarFaltas();
+ const lista=todasAsFaltas(),justificadas=lista.filter(x=>justificativas?.[chaveFalta(x)]).length;
  box.className='wide';
- box.innerHTML=closeBtn+'<h2>Faltas na operação ('+lista.length+')</h2><p style="color:var(--muted)">Lojas com técnico cadastrado e sem check-in no dia, desde '+diaBr(INICIO_OPERACAO)+'.</p>'+
-  (lista.length?'<div class="sd-actions"><button type="button" id="csvFaltas">⬇ Exportar CSV</button></div><table><thead><tr><th>Data</th><th>Loja</th><th>Técnico esperado</th></tr></thead><tbody>'+lista.map(x=>'<tr><td>'+esc(diaBr(x.dia))+'</td><td>'+esc(x.loja)+'</td><td style="white-space:normal">'+esc(x.tecnico)+'</td></tr>').join('')+'</tbody></table>':'<p>Nenhuma falta no período.</p>');
- box.showModal();
+ box.innerHTML=closeBtn+'<h2>Faltas na operação ('+lista.length+')</h2><p style="color:var(--muted)">Lojas com técnico cadastrado e sem check-in no dia, desde '+diaBr(INICIO_OPERACAO)+'. Justificadas: '+justificadas+' · Sem justificativa: '+(lista.length-justificadas)+'.</p>'+(faltasErro?'<p style="color:var(--red)">Não foi possível ler as justificativas: '+esc(faltasErro)+'</p>':'')+
+  (lista.length?'<div class="sd-actions"><button type="button" id="csvFaltas">⬇ Exportar CSV</button></div><table><thead><tr><th>Data</th><th>Loja</th><th>Técnico esperado</th><th>Situação</th><th>Motivo</th><th></th></tr></thead><tbody>'+lista.map(x=>'<tr><td>'+esc(diaBr(x.dia))+'</td><td>'+esc(x.loja)+'</td><td style="white-space:normal">'+esc(x.tecnico)+'</td><td>'+situacaoFalta(x)+'</td><td style="white-space:normal;min-width:170px">'+motivoFalta(x)+'</td><td>'+botaoFalta(x)+'</td></tr>').join('')+'</tbody></table>':'<p>Nenhuma falta no período.</p>');
+ if(!box.open)box.showModal();
+ ligarJustificar(box,lista,abrirFaltas);
  if($('csvFaltas'))$('csvFaltas').onclick=()=>{
   const cel=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replaceAll('"','""')+'"';
-  C.downloadCsv('\uFEFF'+[['Data','Loja','Técnico esperado'],...lista.map(x=>[diaBr(x.dia),x.loja,x.tecnico])].map(l=>l.map(cel).join(';')).join('\r\n'),'faltas');
+  C.downloadCsv('\uFEFF'+[['Data','Loja','Técnico esperado','Situação','Motivo','Justificativa'],...lista.map(x=>[diaBr(x.dia),x.loja,x.tecnico,situacaoFalta(x),justificativas?.[chaveFalta(x)]?.motivo||'Sem justificativa',justificativas?.[chaveFalta(x)]?.obs||''])].map(l=>l.map(cel).join(';')).join('\r\n'),'faltas');
  };
 }
 function draw(){
@@ -578,7 +617,9 @@ function draw(){
  $('grid').querySelectorAll('[data-rat]').forEach(b=>b.onclick=()=>RAT.abrir([data[+b.dataset.rat]],Cloud.directory()));
  $('grid').insertAdjacentHTML('afterbegin','<div style="padding:10px 18px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end"><label for="diaOp" style="margin:0">Data</label><input type="date" id="diaOp" value="'+dia+'" max="'+today()+'" style="width:auto;margin:0">'+(dia!==today()?'<button type="button" class="sd-tool" id="diaHoje">Voltar para hoje</button>':'')+'<button type="button" class="sd-tool" id="btnRatsZip">⬇ Exportar todas as RATs</button></div>');
  $('btnRatsZip').onclick=exportarRats;
- $('grid').querySelector('tbody').insertAdjacentHTML('beforeend',faltasVistas.map(x=>'<tr><td><b>'+esc(x.loja)+'</b><small>Sem plantão</small></td><td>'+esc(x.tecnico)+'</td><td>—</td><td>—</td><td><em class="s2">Falta</em></td><td></td><td></td></tr>').join(''));
+ $('grid').querySelector('tbody').insertAdjacentHTML('beforeend',faltasVistas.map(x=>'<tr><td><b>'+esc(x.loja)+'</b><small>Sem plantão</small></td><td>'+esc(x.tecnico)+'</td><td>—</td><td style="white-space:normal">'+motivoFalta(x)+'<small>'+situacaoFalta(x)+'</small></td><td><em class="s2">Falta</em></td><td></td><td>'+botaoFalta(x)+'</td></tr>').join(''));
+ ligarJustificar($('grid'),faltasVistas,null);
+ if(!faltasPedido)carregarFaltas();
  $('diaOp').parentElement.insertAdjacentHTML('afterbegin','<button type="button" class="sd-tool" id="btnFaltas" style="margin-right:auto">Faltas na operação ('+todasAsFaltas().length+')</button>');
  $('btnFaltas').onclick=abrirFaltas;
  if(!rows.length&&!faltasVistas.length)$('grid').insertAdjacentHTML('beforeend','<p style="padding:24px;text-align:center">Nenhum plantão nesta data.</p>');
