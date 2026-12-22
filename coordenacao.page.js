@@ -2,7 +2,7 @@
 Cloud.start('coordenacao',function(){
 "use strict";
 const Auth=window.AuthGate,C=window.SephoraCore,{$,esc,norm,digits,phoneFmt,cpfFmt,fmtHm,today,key}=C;
-const ROLE='coordenacao',PAGES=['Operação ao vivo','Lista de presença','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Auditoria & Segurança','Dashboard'];
+const ROLE='coordenacao',PAGES=['Operação ao vivo','Lista de presença','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Auditoria & Segurança','Histórico de técnicos','Dashboard'];
 const box=$('box'),closeBtn='<button style="float:right" data-close-dialog>Fechar</button>';
 let data=[],snapshot='',page=0,f=-1,sdNotice='';
 
@@ -105,6 +105,65 @@ function openDetail(i){
  if($('detRat'))$('detRat').onclick=()=>RAT.abrir([x],Cloud.directory());
  if($('detCp'))$('detCp').onclick=()=>sendManualCheckpoint(i,false);
 }
+/* ---------- Histórico de troca de técnico ---------- */
+const MOTIVOS=['Não comparecimento (falta)','Atraso superior à tolerância','Remanejamento operacional','Saída antecipada / emergência','Cobertura de folga'];
+const diaBr=d=>String(d).split('-').reverse().join('/');
+const visitasReais=()=>data.map((x,i)=>({x,i})).filter(({x})=>x.entrada&&!x.isTestShift&&!String(x.id||'').startsWith('TST-'));
+// Uma troca é um técnico que não estava no dia anterior com check-in na mesma loja,
+// somada às substituições já registradas no plantão.
+function listarTrocas(){
+ const lojas=new Map();
+ visitasReais().forEach(o=>{if(!lojas.has(o.x.loja))lojas.set(o.x.loja,new Map());const dias=lojas.get(o.x.loja);if(!dias.has(o.x.date))dias.set(o.x.date,[]);dias.get(o.x.date).push(o)});
+ const lista=[];
+ lojas.forEach((dias,loja)=>{
+  let antes=null;
+  [...dias.keys()].sort().forEach(dia=>{
+   const hoje=dias.get(dia),nomes=hoje.map(o=>o.x.tecnico);
+   hoje.forEach(({x,i})=>{
+    const regs=x.replacements||[];
+    regs.forEach(r=>lista.push({loja,dia,i,de:r.de,para:r.para,motivo:r.motivo||'',detectada:r.origem==='deteccao'}));
+    if(antes&&!antes.includes(x.tecnico)&&!regs.some(r=>r.para===x.tecnico))
+     lista.push({loja,dia,i,de:antes.filter(n=>!nomes.includes(n)).join(' + ')||antes.join(' + '),para:x.tecnico,motivo:'',detectada:true});
+   });
+   antes=nomes;
+  });
+ });
+ return lista.sort((a,b)=>b.dia.localeCompare(a.dia)||a.loja.localeCompare(b.loja,'pt-BR'));
+}
+function informarMotivo(t,motivo){
+ const x=data[t.i];if(!x||!motivo||motivo===t.motivo)return;
+ x.replacements??=[];
+ const reg=x.replacements.find(r=>r.de===t.de&&r.para===t.para);
+ if(reg)reg.motivo=motivo;else x.replacements.unshift({de:t.de,para:t.para,motivo,em:new Date().toISOString(),origem:'deteccao'});
+ x.log.unshift('Troca de técnico: '+t.de+' → '+t.para+' · motivo: '+motivo);
+ persist();draw();
+}
+function linhaDoTempo(loja){
+ const lista=visitasReais().filter(o=>o.x.loja===loja).sort((a,b)=>a.x.date.localeCompare(b.x.date)||String(a.x.entrada).localeCompare(String(b.x.entrada)));
+ box.className='';
+ box.innerHTML=closeBtn+'<h2>'+esc(loja)+'</h2><p style="color:var(--muted)">Quem fez check-in em cada dia</p><table><thead><tr><th>Dia</th><th>Técnico</th><th>Entrada / Saída</th><th>Chamados</th></tr></thead><tbody>'+
+  lista.map(({x})=>'<tr><td>'+esc(diaBr(x.date))+'</td><td>'+esc(x.tecnico)+'</td><td>'+fmtHm(Date.parse(x.entrada))+' / '+(x.saida?fmtHm(Date.parse(x.saida)):'—')+'</td><td>'+(x.chamados||[]).length+'</td></tr>').join('')+'</tbody></table>';
+ box.showModal();
+}
+function desenharTrocas(q){
+ $('title').textContent='Histórico de técnicos por loja';
+ const todas=listarTrocas(),vistas=todas.filter(t=>!q||norm([t.loja,t.de,t.para,t.motivo,diaBr(t.dia)].join(' ')).includes(q));
+ $('cards').innerHTML=[['Trocas no período',todas.length],['Lojas com troca',new Set(todas.map(t=>t.loja)).size],['Sem motivo informado',todas.filter(t=>!t.motivo).length]].map(([n,v])=>'<button>'+n+'<b>'+String(v).padStart(2,'0')+'</b></button>').join('');
+ $('count').textContent='Trocas ('+vistas.length+')';
+ const opcoes=atual=>'<option value="">Informar motivo</option>'+(atual&&!MOTIVOS.includes(atual)?[atual,...MOTIVOS]:MOTIVOS).map(m=>'<option'+(m===atual?' selected':'')+'>'+esc(m)+'</option>').join('');
+ $('grid').innerHTML='<div style="padding:10px 18px;border-bottom:1px solid var(--line);text-align:right"><button type="button" class="sd-tool" id="csvTrocas">⬇ Exportar CSV</button></div>'+
+  '<table><thead><tr><th>Data</th><th>Loja</th><th>Saiu</th><th>Entrou</th><th>Motivo</th><th>Origem</th><th></th></tr></thead><tbody>'+
+  vistas.map((t,n)=>'<tr><td>'+esc(diaBr(t.dia))+'</td><td><b>'+esc(t.loja)+'</b></td><td style="white-space:normal">'+esc(t.de)+'</td><td style="white-space:normal"><b>'+esc(t.para)+'</b></td><td><select data-motivo="'+n+'" aria-label="Motivo da troca em '+esc(t.loja)+'" style="width:auto;margin:0;padding:4px 8px;font-size:12px">'+opcoes(t.motivo)+'</select></td><td><em class="'+(t.detectada?'s0':'s3')+'">'+(t.detectada?'Detectada no check-in':'Botão Substituir')+'</em></td><td><button type="button" data-tempo="'+n+'">Linha do tempo</button></td></tr>').join('')+
+  '</tbody></table>'+(!vistas.length?'<p style="padding:24px;text-align:center">Nenhuma troca encontrada.</p>':'');
+ $('grid').querySelectorAll('[data-motivo]').forEach(e=>e.onchange=()=>{const t=vistas[+e.dataset.motivo],v=e.value;e.blur();informarMotivo(t,v)});
+ $('grid').querySelectorAll('[data-tempo]').forEach(b=>b.onclick=()=>linhaDoTempo(vistas[+b.dataset.tempo].loja));
+ $('csvTrocas').onclick=()=>{
+  const cel=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replaceAll('"','""')+'"';
+  const csv=[['Data','Loja','Saiu','Entrou','Motivo','Origem'],...vistas.map(t=>[diaBr(t.dia),t.loja,t.de,t.para,t.motivo,t.detectada?'Detectada no check-in':'Botão Substituir'])].map(l=>l.map(cel).join(';')).join('\r\n');
+  
+  sdNotice='Exportado '+C.downloadCsv('\uFEFF'+csv,'trocas-de-tecnico');draw();
+ };
+}
 function draw(){
  const sess=Cloud.session();
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
@@ -195,6 +254,7 @@ function draw(){
   $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
   return;
  }
+ if(page===7)return desenharTrocas(q);
  if(page===6){
   $('title').textContent='Auditoria & Segurança';
   const authEvents=[];
