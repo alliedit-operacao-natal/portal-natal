@@ -149,7 +149,7 @@ function linhaDoTempo(loja){
 function desenharTrocas(q){
  $('title').textContent='Histórico de técnicos por loja';
  const todas=listarTrocas(),vistas=todas.filter(t=>!q||norm([t.loja,t.de,t.para,t.motivo,diaBr(t.dia)].join(' ')).includes(q));
- $('cards').innerHTML=[['Trocas no período',todas.length],['Lojas com troca',new Set(todas.map(t=>t.loja)).size],['Sem motivo informado',todas.filter(t=>!t.motivo).length]].map(([n,v])=>'<button>'+n+'<b>'+String(v).padStart(2,'0')+'</b></button>').join('');
+ $('cards').innerHTML=[['Trocas no período',todas.length],['Lojas com troca',new Set(todas.map(t=>t.loja)).size]].map(([n,v])=>'<button>'+n+'<b>'+String(v).padStart(2,'0')+'</b></button>').join('');
  $('count').textContent='Trocas ('+vistas.length+')';
  const opcoes=atual=>'<option value="">Informar motivo</option>'+(atual&&!MOTIVOS.includes(atual)?[atual,...MOTIVOS]:MOTIVOS).map(m=>'<option'+(m===atual?' selected':'')+'>'+esc(m)+'</option>').join('');
  $('grid').innerHTML='<div style="padding:10px 18px;border-bottom:1px solid var(--line);text-align:right"><button type="button" class="sd-tool" id="csvTrocas">⬇ Exportar CSV</button></div>'+
