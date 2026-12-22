@@ -316,6 +316,83 @@ function mostrarZap(){
   C.downloadCsv('﻿'+csv,'whatsapp-x-portal');
  };
 }
+/* ---------- Exportação de todas as RATs: um PDF por plantão, em um ZIP ---------- */
+// Tudo é montado neste navegador, sem enviar nada para fora.
+const bytes=t=>new TextEncoder().encode(t);
+function pdfDeImagem(jpg,larg,alt){
+ const W=595.28,H=841.89,M=25.5,e=Math.min((W-2*M)/larg,(H-2*M)/alt),w=larg*e,h=alt*e;
+ const desenho='q '+w.toFixed(2)+' 0 0 '+h.toFixed(2)+' '+((W-w)/2).toFixed(2)+' '+(H-M-h).toFixed(2)+' cm /I Do Q';
+ const partes=[],pos=[];let n=0;
+ const poe=v=>{const b=typeof v==='string'?bytes(v):v;partes.push(b);n+=b.length};
+ const obj=(i,...c)=>{pos[i]=n;poe(i+' 0 obj\n');c.forEach(poe);poe('\nendobj\n')};
+ poe('%PDF-1.4\n');
+ obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+ obj(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>');
+ obj(3,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+W+' '+H+']/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>');
+ obj(4,'<</Type/XObject/Subtype/Image/Width '+larg+'/Height '+alt+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jpg.length+'>>\nstream\n',jpg,'\nendstream');
+ obj(5,'<</Length '+desenho.length+'>>\nstream\n'+desenho+'\nendstream');
+ const tabela=n;
+ poe('xref\n0 6\n0000000000 65535 f \n'+[1,2,3,4,5].map(i=>String(pos[i]).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+tabela+'\n%%EOF');
+ const saida=new Uint8Array(n);let p=0;partes.forEach(b=>{saida.set(b,p);p+=b.length});
+ return saida;
+}
+const CRC=Array.from({length:256},(_,i)=>{let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+const crc32=b=>{let c=0xffffffff;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xffffffff)>>>0};
+// ZIP sem compressão (o PDF já vem comprimido), com nomes em UTF-8.
+function zipar(arquivos){
+ const partes=[],indice=[];let n=0;
+ const cab=campos=>{const b=new Uint8Array(campos.reduce((a,[,t])=>a+t,0)),d=new DataView(b.buffer);let p=0;campos.forEach(([v,t])=>{t===2?d.setUint16(p,v,true):d.setUint32(p,v,true);p+=t});return b};
+ arquivos.forEach(({nome,dados})=>{
+  const nb=bytes(nome),crc=crc32(dados);
+  const local=cab([[0x04034b50,4],[20,2],[0x0800,2],[0,2],[0,2],[0x21,2],[crc,4],[dados.length,4],[dados.length,4],[nb.length,2],[0,2]]);
+  indice.push(cab([[0x02014b50,4],[20,2],[20,2],[0x0800,2],[0,2],[0,2],[0x21,2],[crc,4],[dados.length,4],[dados.length,4],[nb.length,2],[0,2],[0,2],[0,2],[0,2],[0,4],[n,4]]),nb);
+  partes.push(local,nb,dados);n+=local.length+nb.length+dados.length;
+ });
+ const tam=indice.reduce((a,b)=>a+b.length,0);
+ const fim=cab([[0x06054b50,4],[0,2],[0,2],[arquivos.length,2],[arquivos.length,2],[tam,4],[n,4],[0,2]]);
+ return new Blob([...partes,...indice,fim],{type:'application/zip'});
+}
+function carregarCapturador(){
+ if(window.html2canvas)return Promise.resolve();
+ return new Promise((ok,erro)=>{const s=document.createElement('script');s.src='html2canvas.min.js';s.onload=ok;s.onerror=()=>{s.remove();erro(Error('Não foi possível carregar o gerador de PDF.'))};document.head.appendChild(s)});
+}
+let exportando=false;
+async function exportarRats(){
+ if(exportando)return;
+ const testes=Cloud.testes?.()||new Set(),reais=visitasReais().map(o=>o.x).filter(x=>!testes.has(x.tecnico_id));
+ const prontos=reais.filter(RAT.concluida).sort((a,b)=>a.date.localeCompare(b.date)||a.loja.localeCompare(b.loja,'pt-BR')),abertos=reais.length-prontos.length;
+ if(!prontos.length)return alert('Nenhum atendimento com check-out para gerar a RAT.');
+ box.className='';
+ box.innerHTML=closeBtn+'<h2>Exportar todas as RATs</h2><p id="expStatus" role="status">Preparando…</p><p style="color:var(--muted);font-size:13px">Deixe esta janela aberta até o arquivo ser baixado. Fechar cancela. As RATs contêm CPF: guarde o arquivo em local restrito.</p>';
+ box.showModal();
+ const status=$('expStatus'),quadro=document.createElement('iframe');
+ quadro.setAttribute('aria-hidden','true');quadro.style.cssText='position:fixed;left:-10000px;top:0;width:800px;height:1200px;border:0';
+ exportando=true;
+ try{
+  await carregarCapturador();
+  document.body.appendChild(quadro);
+  const doc=quadro.contentDocument,equipe=Cloud.directory(),arquivos=[],nomes=new Set();
+  const limpo=t=>String(t||'').replace(/[\\/:*?"<>|]+/g,'-').trim();
+  for(const [n,x] of prontos.entries()){
+   if(!box.open||!status.isConnected)return;
+   status.textContent='Gerando '+(n+1)+' de '+prontos.length+' · '+diaBr(x.date)+' · '+x.loja;
+   doc.open();doc.write(RAT.html([x],equipe));doc.close();
+   await Promise.all([...doc.images].map(i=>i.decode().catch(()=>{})));
+   const tela=await window.html2canvas(doc.querySelector('.rat'),{scale:2,backgroundColor:'#ffffff',logging:false});
+   const jpg=Uint8Array.from(atob(tela.toDataURL('image/jpeg',.88).split(',')[1]),c=>c.charCodeAt(0));
+   let nome=diaBr(x.date).replaceAll('/','-')+'/RAT_'+limpo(x.loja)+'_'+limpo(x.tecnico);
+   if(nomes.has(nome))nome+='_'+limpo(x.id);
+   nomes.add(nome);
+   arquivos.push({nome:nome+'.pdf',dados:pdfDeImagem(jpg,tela.width,tela.height)});
+  }
+  if(!box.open||!status.isConnected)return;
+  const a=document.createElement('a'),url=URL.createObjectURL(zipar(arquivos));
+  a.href=url;a.download='RATs_Natal_'+today()+'.zip';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status.textContent='Pronto: '+arquivos.length+' RATs, uma pasta por dia.'+(abertos?' Ficaram de fora '+abertos+' plantões sem check-out.':'');
+ }catch(e){status.textContent='Não foi possível exportar: '+e.message}
+ finally{quadro.remove();exportando=false}
+}
 function draw(){
  const sess=Cloud.session();
  const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
@@ -461,10 +538,12 @@ function draw(){
  $('cards').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});
  const rows=en.filter(({d})=>f<0||(f===0&&isIn(d))||(f===1&&isLA(d))||(f===2&&isCp(d))||(f===3&&d.kind==='done'));
  $('count').textContent='Plantões ('+rows.length+')';
- $('grid').innerHTML='<table><thead><tr><th>Loja / Plantão</th><th>Técnico</th><th>Entrada / Janela</th><th>Chamados</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'<br>'+C.contactBtns(x,d,true)+'</td><td>'+(x.entrada?'<b>'+fmtHm(Date.parse(x.entrada))+'</b>':'Prev. '+esc(x.hora))+'<small>'+esc(x.hora)+' – '+esc(x.end||'—')+'</small></td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td>'+(d.canSendCp?'<button type="button" class="act-cp" data-cp="'+i+'">⚡ Checkpoint</button>':'')+'<button type="button" data-det="'+i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
+ $('grid').innerHTML='<table><thead><tr><th>Loja / Plantão</th><th>Técnico</th><th>Entrada / Janela</th><th>Chamados</th><th>Status</th><th></th><th></th></tr></thead><tbody>'+rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'<br>'+C.contactBtns(x,d,true)+'</td><td>'+(x.entrada?'<b>'+fmtHm(Date.parse(x.entrada))+'</b>':'Prev. '+esc(x.hora))+'<small>'+esc(x.hora)+' – '+esc(x.end||'—')+'</small></td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td>'+(RAT.concluida(x)?'<button type="button" class="sd-tool" data-rat="'+i+'" style="white-space:nowrap;border:1px solid var(--ink,#000);border-radius:8px;padding:6px 14px;color:var(--ink,#000);background:#fff">Gerar RAT</button>':'')+'</td><td>'+(d.canSendCp?'<button type="button" class="act-cp" data-cp="'+i+'">⚡ Checkpoint</button>':'')+'<button type="button" data-det="'+i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
  $('grid').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>sendManualCheckpoint(+b.dataset.cp,false));
  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
- $('grid').insertAdjacentHTML('afterbegin','<div style="padding:10px 18px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end"><label for="diaOp" style="margin:0">Data</label><input type="date" id="diaOp" value="'+dia+'" max="'+today()+'" style="width:auto;margin:0">'+(dia!==today()?'<button type="button" class="sd-tool" id="diaHoje">Voltar para hoje</button>':'')+'</div>');
+ $('grid').querySelectorAll('[data-rat]').forEach(b=>b.onclick=()=>RAT.abrir([data[+b.dataset.rat]],Cloud.directory()));
+ $('grid').insertAdjacentHTML('afterbegin','<div style="padding:10px 18px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end"><label for="diaOp" style="margin:0">Data</label><input type="date" id="diaOp" value="'+dia+'" max="'+today()+'" style="width:auto;margin:0">'+(dia!==today()?'<button type="button" class="sd-tool" id="diaHoje">Voltar para hoje</button>':'')+'<button type="button" class="sd-tool" id="btnRatsZip">⬇ Exportar todas as RATs</button></div>');
+ $('btnRatsZip').onclick=exportarRats;
  if(!rows.length)$('grid').insertAdjacentHTML('beforeend','<p style="padding:24px;text-align:center">Nenhum plantão nesta data.</p>');
  $('diaOp').onchange=e=>{const v=e.target.value;diaFiltro=v===today()?'':v;f=-1;e.target.blur();draw()};
  if($('diaHoje'))$('diaHoje').onclick=()=>{diaFiltro='';f=-1;draw()};
