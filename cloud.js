@@ -4,6 +4,9 @@ const url='https://kkhzmywtuluacnrtkxue.supabase.co',apikey='sb_publishable_dcVZ
 const sessionKey='natal.auth.v1',clientKey='natal.cliente.v1',techKey='natal.tecnico.v1',C=SephoraCore
 const uuidRe=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 let reportData=null
+// ?previa: a Coordenacao ve os outros acessos sem gravar nada
+const previa=typeof location!=='undefined'&&/[?&]previa(=|&|$)/.test(location.search||'')
+function somenteLeitura(fn,args){return previa&&!['delta','testes','versao'].includes(fn)&&!(fn==='admin'&&args?.acao==='ler')}
 let testes=new Set()
 const INTERVALO_MINIMO=60000,INTERVALO_OCULTO=120000,INTERVALO_SEGURANCA=300000
 let ultimaCarga=0,ultimaMarca=null,semVersao=false
@@ -11,7 +14,7 @@ let auth,clientAuth=null,clientLinkInfo=null,role,staff=[],qr={},shifts=[],acces
 const read=()=>{try{return JSON.parse(localStorage.getItem(sessionKey)||'null')}catch{return null}}
 const readSession=k=>{try{return JSON.parse(sessionStorage.getItem(k)||'null')}catch{return null}}
 const writeSession=(k,v)=>{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v))}
-const session=()=>auth?{email:auth.user.email,name:'Coordenação'}:role==='cliente'&&clientAuth?{email:clientAuth.usuario,name:'Cliente Sephora'}:role==='tecnico'&&access?{email:access.usuario,name:access.nome,loja:access.loja,id:access.id}:null
+const session=()=>previa&&role==='cliente'?{email:'pré-visualização',name:'Cliente Sephora'}:auth?{email:auth.user.email,name:'Coordenação'}:role==='cliente'&&clientAuth?{email:clientAuth.usuario,name:'Cliente Sephora'}:role==='tecnico'&&access?{email:access.usuario,name:access.nome,loja:access.loja,id:access.id}:null
 async function request(path,body,bearer){
  const response=await fetch(url+path,{method:'POST',headers:{apikey,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body)})
  const result=await response.json()
@@ -20,6 +23,7 @@ async function request(path,body,bearer){
 }
 let refreshing
 async function rpc(fn,args){
+ if(somenteLeitura(fn,args))throw Error('Visualização somente leitura.')
  if(auth&&read()?.user?.id===auth.user.id&&read().expires_at>auth.expires_at)auth=read()
  if(auth&&auth.expires_at<Date.now()/1000+45){
   refreshing??=request('/auth/v1/token?grant_type=refresh_token',{refresh_token:auth.refresh_token}).finally(()=>refreshing=null)
@@ -54,6 +58,7 @@ function status(text,bad=false){
  el.textContent=text;el.style.color=bad?'#b00020':'#225f48'
 }
 function logout(){
+ if(previa)return
  if(role==='cliente'&&clientAuth){
   rpc('sair',{perfil:'cliente',sessao:clientAuth.sessao}).catch(()=>{})
   writeSession(clientKey,null)
@@ -198,6 +203,24 @@ async function start(profile,render){
  panel.hidden=true
  document.body.insertAdjacentHTML('afterbegin','<div id="cloudBar" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;padding:10px;background:white;font-size:13px"><strong id="syncState" role="status">'+(profile==='tecnico'||profile==='cliente'?'Conectando…':'Conectando ao Supabase…')+'</strong></div>')
  try{
+ if(previa&&['cliente','tecnico','servicedesk'].includes(role)){
+  auth=read()
+  if(!auth)throw Error('Entre na Coordenação antes de abrir a visualização.')
+  hydrate(await lerGestao())
+  if(role==='tecnico'){
+   access={id:null,usuario:'teste.000',nome:'Técnico Teste',loja:C.baseStores.find(l=>String(l).startsWith('2766'))||C.baseStores[0]}
+   shifts=[]
+  }
+  if(role==='cliente'){
+   // os mesmos campos que o link do cliente recebe
+   shifts=shifts.map(v=>({id:v.id,loja:v.loja,tecnico:String(v.tecnico||'').split(' ')[0],date:v.date,hora:v.hora,end:v.end,s:v.s,entrada:v.entrada,saida:v.saida,qrCheckin:!!v.entrada,servico:v.servico,randomSlots:v.randomSlots,
+    marks:Object.fromEntries(Object.keys(v.marks||{}).map(k=>[k,true])),chamados:(v.chamados||[]).map(a=>({id:a.id,hora:a.hora,cat:a.cat,status:a.status,desc:a.cat}))})).sort((a,b)=>String(b.date).localeCompare(String(a.date)))
+  }
+  panel.hidden=false
+  status('Visualização da Coordenação · nada é gravado')
+  render()
+  return
+ }
  if(role==='cliente'){
   const hashKey=extractUuid(location.hash.slice(1))
   const saved=readSession(clientKey)
@@ -252,6 +275,8 @@ async function start(profile,render){
   if(role==='dashboard')action('Voltar à Coordenação',()=>location.href='coordenacao.html')
   action('Sair',logout)
   if(role==='coordenacao'){
+   action('👁 Visualizações',async()=>window.abrirVisualizacoes?.())
+   action('📊 Consumo',async()=>window.abrirConsumo?.())
    action('Gerar link do cliente',async()=>openClientLinkDialog())
    action('Revogar link',async()=>{if(confirm('Invalidar o link do cliente e encerrar as sessões ativas?')){await admin('revogar');clientLinkInfo=null;status('Link revogado')}})
   }
@@ -278,6 +303,7 @@ function login(message){
  }
 }
 function save(data,before){
+ if(previa)return status('Visualização: nada é gravado')
  const old=JSON.parse(before||'[]')
  for(const x of data){
   if(JSON.stringify(x)===JSON.stringify(old.find(y=>y.visit===x.visit)))continue
@@ -292,7 +318,7 @@ function save(data,before){
  }
 }
 window.addEventListener('beforeunload',e=>{if(busy||failed){e.preventDefault();e.returnValue=true}})
-window.Cloud={faltas:(loja=null,dia=null,motivo=null,obs=null)=>rpc('faltas',{loja_in:loja,dia_in:dia,motivo_in:motivo,obs_in:obs}),statusTecnico:(id=null,valor=null)=>rpc('status',{id_in:id,valor_in:valor}),start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,testes:()=>testes,load:()=>shifts,
+window.Cloud={consumo:(egress=null,log=null,storage=null)=>rpc('consumo',{egress_in:egress,log_in:log,storage_in:storage}),faltas:(loja=null,dia=null,motivo=null,obs=null)=>rpc('faltas',{loja_in:loja,dia_in:dia,motivo_in:motivo,obs_in:obs}),statusTecnico:(id=null,valor=null)=>rpc('status',{id_in:id,valor_in:valor}),start,report:()=>reportData,dashboard:()=>rpc('dashboard',{}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,testes:()=>testes,load:()=>shifts,
  techProfile:()=>access?{id:access.id,usuario:access.usuario,nome:access.nome,loja:access.loja}:null,
  clientLink:()=>clientLinkInfo,
  async check(nome,loja,leitura){
@@ -302,7 +328,7 @@ window.Cloud={faltas:(loja=null,dia=null,motivo=null,obs=null)=>rpc('faltas',{lo
   access={...access,...r,loja:access.loja||r.loja,leitura:r.payload||code}
   return r
  },
- async refresh(){if(busy||failed)return null
+ async refresh(){if(previa||busy||failed)return null
  if(role==='cliente'&&!clientAuth)return null
  // Economia de trafego: so baixa os dados completos quando necessario.
  const oculta=typeof document!=='undefined'&&document.hidden

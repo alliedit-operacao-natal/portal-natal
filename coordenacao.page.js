@@ -489,6 +489,64 @@ function abrirFaltas(){
   C.downloadCsv('\uFEFF'+[['Data','Loja','Técnico esperado','Situação','Motivo','Justificativa'],...lista.map(x=>[diaBr(x.dia),x.loja,x.tecnico,situacaoFalta(x),justificativas?.[chaveFalta(x)]?.motivo||'Sem justificativa',justificativas?.[chaveFalta(x)]?.obs||''])].map(l=>l.map(cel).join(';')).join('\r\n'),'faltas');
  };
 }
+/* ---------- Visualização dos demais acessos (somente leitura) ---------- */
+const ACESSOS=[['Técnico','tecnico.html',400],['Sephora (Cliente)','cliente.html',0],['Service Desk','servicedesk.html',0]];
+window.abrirVisualizacoes=function(n=0){
+ const [nome,pagina,largura]=ACESSOS[n];
+ box.className='wide';
+ box.innerHTML=closeBtn+'<h2>Visualização dos acessos</h2><div class="sd-actions">'+ACESSOS.map((a,i)=>'<button type="button" data-ver="'+i+'"'+(i===n?' class="dark"':'')+'>'+a[0]+'</button>').join('')+'</div>'+
+  '<p style="color:var(--muted);font-size:13px">Somente leitura: nada do que for feito aqui é gravado.'+(n===0?' A tela do técnico aparece como a de um técnico de teste, sem plantão.':'')+'</p>'+
+  '<iframe title="Visualização: '+nome+'" src="'+pagina+'?previa=1" style="display:block;width:100%;'+(largura?'max-width:'+largura+'px;margin:0 auto;':'')+'height:65vh;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>';
+ box.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>window.abrirVisualizacoes(+b.dataset.ver));
+ if(!box.open)box.showModal();
+};
+/* ---------- Consumo do Supabase ---------- */
+const LIMITES={egress:5,log:100,storage:1,banco:0.5};
+const num=(v,casas=2)=>Number(v).toLocaleString('pt-BR',{maximumFractionDigits:casas});
+function medidor(titulo,usado,limite,nota){
+ if(usado==null)return '<div style="margin:0 0 14px"><b>'+titulo+'</b><br><small>Sem leitura</small></div>';
+ const p=usado/limite*100,alerta=p>=80;
+ return '<div style="margin:0 0 14px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+titulo+'</b><span>'+(alerta?'⚠ Atenção · ':'')+num(usado,3)+' de '+num(limite)+' GB ('+num(p,0)+'%)</span></div>'+
+  '<div role="meter" aria-label="'+titulo+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(p)+'" style="height:10px;border-radius:5px;background:#E8E8E8;overflow:hidden;margin-top:5px"><div style="height:100%;width:'+Math.min(100,p)+'%;background:'+(alerta?'var(--red)':'#2a78d6')+';border-radius:0 5px 5px 0"></div></div>'+
+  (nota?'<small style="color:var(--muted)">'+nota+'</small>':'')+'</div>';
+}
+const quandoBr=iso=>new Date(iso).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+function graficoEgress(leituras){
+ const L=leituras.slice(-14),W=640,H=190,base=160,topo=16,esc5=v=>base-(Math.min(v,LIMITES.egress)/LIMITES.egress)*(base-topo);
+ const passo=(W-50)/Math.max(L.length,6),larg=Math.min(34,passo-10);
+ const grade=[0,1,2,3,4,5].map(v=>'<line x1="40" x2="'+W+'" y1="'+esc5(v)+'" y2="'+esc5(v)+'" stroke="#E4E4E4"/><text x="34" y="'+(esc5(v)+4)+'" text-anchor="end" font-size="11" fill="#666">'+v+'</text>').join('');
+ const barras=L.map((l,i)=>{const x=46+i*passo,y=esc5(l.egress),h=Math.max(1,base-y),r=Math.min(4,h);
+  return '<g><title>'+quandoBr(l.em)+' · '+num(l.egress,3)+' GB</title><path d="M'+x+' '+base+'v-'+(h-r)+'q0 -'+r+' '+r+' -'+r+'h'+(larg-2*r)+'q'+r+' 0 '+r+' '+r+'v'+(h-r)+'z" fill="#2a78d6"/>'+
+   (i===L.length-1?'<text x="'+(x+larg/2)+'" y="'+(y-5)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#111">'+num(l.egress)+'</text>':'')+
+   '<text x="'+(x+larg/2)+'" y="'+(base+14)+'" text-anchor="middle" font-size="10" fill="#666">'+quandoBr(l.em).slice(0,5)+'</text><text x="'+(x+larg/2)+'" y="'+(base+26)+'" text-anchor="middle" font-size="10" fill="#666">'+quandoBr(l.em).slice(-5)+'</text></g>'}).join('');
+ return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto" role="img" aria-label="Tráfego de saída acumulado por leitura, em GB">'+grade+barras+'</svg>';
+}
+window.abrirConsumo=async function(){
+ box.className='wide';
+ box.innerHTML=closeBtn+'<h2>Consumo do Supabase</h2><p id="consStatus" role="status">Carregando…</p>';
+ if(!box.open)box.showModal();
+ try{desenharConsumo(await Cloud.consumo())}
+ catch(e){if($('consStatus'))$('consStatus').textContent='Não foi possível carregar: '+e.message}
+};
+function desenharConsumo(d){
+ if(!$('consStatus'))return;
+ const L=d.leituras||[],u=L[L.length-1]||{};
+ const dias=Math.max(1,Math.round((Date.parse('2026-12-24')-Date.parse(today()))/86400000)+1);
+ const folga=u.egress==null?'':'Folga até 24/12: '+num(LIMITES.egress-u.egress)+' GB, cerca de '+num(Math.max(0,LIMITES.egress-u.egress)/dias*1000,0)+' MB por dia.';
+ box.innerHTML=closeBtn+'<h2>Consumo do Supabase</h2><p style="color:var(--muted);font-size:13px">Plano gratuito · ciclo de 18/12 a 18/01'+(u.em?' · última leitura em '+quandoBr(u.em):'')+'</p>'+
+  medidor('Tráfego de saída',u.egress,LIMITES.egress,folga)+
+  medidor('Consultas de log',u.log,LIMITES.log)+
+  medidor('Armazenamento de arquivos',u.storage,LIMITES.storage)+
+  medidor('Banco de dados',d.banco_bytes/1e9,LIMITES.banco,'Medido agora.')+
+  '<h3>Tráfego de saída acumulado (GB)</h3>'+(L.length?graficoEgress(L)+'<details><summary>Ver tabela</summary><table><thead><tr><th>Leitura</th><th>Tráfego (GB)</th><th>Log (GB)</th><th>Arquivos (GB)</th></tr></thead><tbody>'+[...L].reverse().map(l=>'<tr><td>'+quandoBr(l.em)+'</td><td>'+num(l.egress,3)+'</td><td>'+(l.log==null?'—':num(l.log,3))+'</td><td>'+(l.storage==null?'—':num(l.storage,3))+'</td></tr>').join('')+'</tbody></table></details>':'<p>Nenhuma leitura.</p>')+
+  '<h3>Registrar leitura</h3><p style="font-size:13px;color:var(--muted)">O portal não recebe o tráfego automaticamente. Copie os números da <a target="_blank" rel="noreferrer" href="https://supabase.com/dashboard/org/voasaskareebuuojqpae/usage">página de uso do Supabase ↗</a>.</p>'+
+  '<form id="formConsumo"><label>Tráfego de saída (GB)<input id="consEgress" type="number" step="0.001" min="0" max="1000" required></label><label>Consultas de log (GB)<input id="consLog" type="number" step="0.001" min="0" max="10000"></label><label>Armazenamento (GB)<input id="consStorage" type="number" step="0.001" min="0" max="1000"></label><div class="sd-actions"><button type="submit" class="dark">Salvar leitura</button></div></form><p id="consStatus" role="status"></p>';
+ $('formConsumo').onsubmit=async e=>{
+  e.preventDefault();const v=id=>$(id).value===''?null:Number($(id).value),b=e.target.querySelector('button');b.disabled=true;
+  try{desenharConsumo(await Cloud.consumo(v('consEgress'),v('consLog'),v('consStorage')))}
+  catch(err){b.disabled=false;$('consStatus').textContent='Não foi possível salvar: '+err.message}
+ };
+}
 function draw(){
  const sess=Cloud.session();
  const now=Date.now(),q=norm($('q').value);
