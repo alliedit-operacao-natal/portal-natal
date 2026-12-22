@@ -89,6 +89,30 @@ function mudarStatus(i,cid,valor){
  const x=data[i],c=x?.chamados?.find(v=>v.id===cid);if(!c||c.status===valor)return;
  c.status=valor;x.log.unshift('Chamado '+cid+' · '+valor+' · '+fmtHm(Date.now()));persist();draw();
 }
+function editarChamado(i,cid){
+ const x=data[i],c=x?.chamados?.find(v=>v.id===cid);if(!c)return;
+ const cats=C.techCats.includes(c.cat)?C.techCats:[c.cat,...C.techCats];
+ box.className='';
+ box.innerHTML=closeBtn+'<h2>Editar '+esc(c.id)+'</h2><p>'+esc(x.loja)+' · '+esc(x.tecnico)+'</p><form id="edForm"><label>Categoria<select id="edCat">'+cats.map(o=>'<option'+(o===c.cat?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></label>'+
+  '<label>Equipamento / Caixa<input id="edEquip" maxlength="60" value="'+esc(c.equip||'')+'"></label>'+
+  '<label>Descrição do atendimento<textarea id="edDesc" rows="4" maxlength="1000" required>'+esc(c.desc)+'</textarea></label>'+
+  '<label>Situação<select id="edStatus">'+['Resolvido em loja','Apoio Service Desk'].map(o=>'<option'+(o===c.status?' selected':'')+'>'+o+'</option>').join('')+'</select></label>'+
+  '<div class="sd-actions"><button type="submit" class="dark">Salvar alterações</button></div></form>';
+ box.showModal();
+ $('edForm').onsubmit=e=>{
+  e.preventDefault();const desc=$('edDesc').value.trim();if(!desc)return alert('Descreva o chamado atendido.');
+  Object.assign(c,{cat:$('edCat').value,equip:$('edEquip').value.trim(),desc,status:$('edStatus').value});
+  x.log.unshift('Chamado '+cid+' editado pela Coordenação · '+fmtHm(Date.now()));box.close();persist();draw();
+ };
+}
+// o chamado sai das listas e contagens, mas fica guardado no plantão
+function excluirChamado(i,cid){
+ const x=data[i],c=x?.chamados?.find(v=>v.id===cid);if(!c)return;
+ if(!confirm('Excluir o chamado '+cid+' de '+x.tecnico+' ('+x.loja+')?\n\n"'+String(c.desc).slice(0,160)+'"\n\nSe já foi enviado ao Sensr, o número aberto lá não é cancelado.'))return;
+ x.chamados=x.chamados.filter(v=>v!==c);
+ (x.chamadosExcluidos??=[]).push({...c,excluidoEm:new Date().toISOString(),excluidoPor:'Coordenação'});
+ x.log.unshift('Chamado '+cid+' excluído pela Coordenação · '+fmtHm(Date.now()));persist();draw();
+}
 function ligarStatus(raiz,depois){raiz.querySelectorAll('select[data-st]').forEach(e=>e.onchange=()=>{const i=+e.dataset.i,cid=e.dataset.st,v=e.value;e.blur();mudarStatus(i,cid,v);if(depois)depois(i)})}
 /* ---------- Encerramento pela Coordenação ---------- */
 const aberto=x=>!!x.entrada&&!x.saida&&x.s!==3;
@@ -467,8 +491,8 @@ function abrirFaltas(){
 }
 function draw(){
  const sess=Cloud.session();
- const now=Date.now(),alerts=C.collectAlerts(data,now),q=norm($('q').value);
- $('tabs').innerHTML=PAGES.map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+(i===2&&alerts.length?'<span class="tab-badge">'+alerts.length+'</span>':'')+'</button>').join('');
+ const now=Date.now(),q=norm($('q').value);
+ $('tabs').innerHTML=PAGES.map((t,i)=>t==='Alertas'?'':'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+'</button>').join('');
  $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(PAGES[+b.dataset.pg]==='Dashboard'){location.href='dashboard.html';return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
  $('sdRats').hidden=page!==0;$('sdRand').hidden=true;$('sdAll').hidden=true;$('sdCsv').hidden=page===1||page>3;$('sdRep').hidden=page===1||page>3;$('add').hidden=page!==4;
  $('cards').className=page===0?'quatro':'';
@@ -579,15 +603,6 @@ function draw(){
   $('grid').querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{C.rotateStoreQr(b.dataset.rot);sdNotice='Segredo QR rotacionado para '+b.dataset.rot+'.';draw()});
   return;
  }
- if(page===2){
-  $('title').textContent='Central de Alertas e Exceções';
-  const filt=alerts.filter(a=>!q||norm(a.loja+' '+a.tecnico+' '+a.msg).includes(q));
-  $('cards').innerHTML=[['Total de alertas',alerts.length],['Atrasos / Faltas',alerts.filter(a=>a.cat==='absent').length],['Checkpoints',alerts.filter(a=>a.cat==='cp_fail').length],['Segurança / Fraude',alerts.filter(a=>a.cat==='fraud').length],['Apoio Service Desk',alerts.filter(a=>a.cat==='call').length]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
-  $('count').textContent='Alertas ('+filt.length+')';
-  $('grid').innerHTML='<table><thead><tr><th>Prioridade</th><th>Loja / Técnico</th><th>Ocorrência</th><th>Hora</th><th></th></tr></thead><tbody>'+filt.map(a=>'<tr><td><em class="'+a.sevCls+'">'+esc(a.sevLabel)+'</em></td><td><b>'+esc(a.loja)+'</b><small>'+esc(a.tecnico)+'</small></td><td style="white-space:normal;min-width:220px">'+esc(a.msg)+'</td><td>'+esc(a.when)+'</td><td><button type="button" data-det="'+a.i+'">Gerenciar</button></td></tr>').join('')+'</tbody></table>';
-  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
-  return;
- }
  if(page===3){
   $('title').textContent='Chamados das Lojas';
   const all=[];data.forEach((x,i)=>(x.chamados||[]).forEach(c=>all.push({x,i,c})));
@@ -597,8 +612,10 @@ function draw(){
   $('cards').innerHTML=[['Total registrados',all.length],['Aguardando Apoio SD',all.filter(o=>o.c.status!=='Resolvido em loja').length],['Resolvidos em loja',all.filter(o=>o.c.status==='Resolvido em loja').length]].map(([t,n])=>'<button>'+t+'<b>'+String(n).padStart(2,'0')+'</b></button>').join('');
   const vistos=all.filter(({x,c})=>!q||norm([x.loja,x.tecnico,c.id,c.cat,c.equip,c.desc,c.status].join(' ')).includes(q));
   $('count').textContent='Chamados ('+vistos.length+')';
-  $('grid').innerHTML='<table><thead><tr><th>ID / Hora</th><th>Loja / Técnico</th><th>Categoria</th><th>Descrição</th><th>Status</th></tr></thead><tbody>'+vistos.map(({x,i,c})=>'<tr><td>'+esc(c.id)+'<small>'+esc(c.hora)+'</small></td><td><b>'+esc(x.loja)+'</b><small>'+esc(x.tecnico)+'</small></td><td>'+esc(c.cat)+'</td><td style="white-space:normal;min-width:220px">'+esc(c.desc)+'</td><td>'+C.seletorStatus(c,i)+'</td></tr>').join('')+'</tbody></table>';
+  $('grid').innerHTML='<table><thead><tr><th>ID / Hora</th><th>Loja / Técnico</th><th>Categoria</th><th>Descrição</th><th>Status</th><th>Ações</th></tr></thead><tbody>'+vistos.map(({x,i,c})=>'<tr><td>'+esc(c.id)+'<small>'+esc(c.hora)+'</small></td><td><b>'+esc(x.loja)+'</b><small>'+esc(x.tecnico)+'</small></td><td>'+esc(c.cat)+'</td><td style="white-space:pre-wrap;min-width:200px;overflow-wrap:anywhere">'+esc(c.desc)+'</td><td>'+C.seletorStatus(c,i)+'</td><td style="white-space:nowrap"><button type="button" data-edch="'+esc(c.id)+'" data-i="'+i+'">Editar</button><button type="button" data-exch="'+esc(c.id)+'" data-i="'+i+'" style="color:var(--red)">Excluir</button></td></tr>').join('')+'</tbody></table>';
   ligarStatus($('grid'));
+  $('grid').querySelectorAll('[data-edch]').forEach(b=>b.onclick=()=>editarChamado(+b.dataset.i,b.dataset.edch));
+  $('grid').querySelectorAll('[data-exch]').forEach(b=>b.onclick=()=>excluirChamado(+b.dataset.i,b.dataset.exch));
   $('grid').insertAdjacentHTML('afterbegin','<div style="padding:10px 18px;border-bottom:1px solid var(--line);text-align:right"><button type="button" class="sd-tool" id="btnZap">💬 Comparar com WhatsApp</button></div>');
   $('btnZap').onclick=abrirZap;
   return;

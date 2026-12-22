@@ -373,7 +373,8 @@ function addStoreCall(i){
  if(!desc||x.s!==2||!x.entrada)return alert('Descreva o chamado atendido.');
  x.chamados??=[];
  const foto=pendingPhoto?{...pendingPhoto}:null;
- const call={id:'CH-'+String(x.chamados.length+1).padStart(2,'0'),hora:fmtHm(Date.now()),cat,equip,desc,status,foto};
+ const num=Math.max(0,...[...x.chamados,...(x.chamadosExcluidos||[])].map(c=>+String(c.id).replace(/\D/g,'')||0))+1;
+ const call={id:'CH-'+String(num).padStart(2,'0'),hora:fmtHm(Date.now()),cat,equip,desc,status,foto};
  x.chamados.unshift(call);
  if(!previewMode)C.queueEvent(x,'ocorrencia.registrada',key(),{texto:'['+cat+(equip?' · '+equip:'')+'] '+desc+' ('+status+')',chamado_loja:call});
  if(!previewMode)C.replyDraft(data,x,x.outbox.at(-1));
