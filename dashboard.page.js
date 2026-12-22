@@ -38,7 +38,7 @@ const P={
 };
 const icon=(n)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[n]||P.dots)+'</svg>';
 document.querySelectorAll('[data-i]').forEach(e=>{e.innerHTML=icon(e.dataset.i)});
-const CAT_ICON={'PDV':'monitor','SITEF':'card','Sistema/Acesso':'user','Dúvida de procedimento':'help','Rede/Wi-Fi':'wifi','Link/Internet':'wifi','Impressora':'printer','Impressora Térmica':'printer','Outro':'box','Mobile':'monitor','Pinpad':'card','Nobreak':'gear','Tela do cliente':'monitor','Leitor Cod. Barras':'tag','Hardware':'gear','Gaveta de dinheiro':'box','CFTV':'image','Telefonia':'headset','Notebook':'monitor'};
+const CAT_ICON={'PDV':'monitor','SITEF':'card','Sistema/Acesso':'user','Dúvida de procedimento':'help','Cadastro de produto':'tag','Rede/Wi-Fi':'wifi','Link/Internet':'wifi','Impressora':'printer','Impressora Térmica':'printer','Outro':'box','Mobile':'monitor','Pinpad':'card','Nobreak':'gear','Tela do cliente':'monitor','Leitor Cod. Barras':'tag','Hardware':'gear','Gaveta de dinheiro':'box','CFTV':'image','Telefonia':'headset','Notebook':'monitor'};
 const isInc=r=>r.tipo==='Incidente';
 const SHADES=['#000000','#E60023','#333333','#666666','#8C8C8C','#B3B3B3','#D6D6D6'];
 
@@ -558,7 +558,7 @@ function drawReport(report){
  const acionamentos=report.acionamentos.map(a=>({...a,hora:hora(a.hora),
    cat:SephoraCore.techCats.includes(a.cat)?a.cat:'Outro',origem:a.equip==='Abertura de Loja'?'Health Check':'Técnico',
    status:a.status==='Apoio Service Desk'?'Escalado para Service Desk':/^Resolvido/i.test(a.status||'')?'Resolvido':'Pendente',
-   tipo:['Incidente','Requisição'].includes(a.tipo)?a.tipo:(a.cat==='Dúvida de procedimento'?'Requisição':'Incidente'),resumo:a.resumo||''}))
+   tipo:['Incidente','Requisição'].includes(a.tipo)?a.tipo:(['Dúvida de procedimento','Cadastro de produto'].includes(a.cat)?'Requisição':'Incidente'),resumo:a.resumo||''}))
  const semFiltro=!F.de||F.de===$('fDe').min&&F.ate===$('fAte').max
  if(semFiltro)F.de=F.ate=''
  DB={...report,lojas,acionamentos,fonte:'Portal de Natal · Supabase',demo:false}

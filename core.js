@@ -77,7 +77,7 @@ const key=()=>(global.crypto&&global.crypto.randomUUID)?global.crypto.randomUUID
 
 const states=['Aguardando check-in','Em deslocamento','Em loja','Concluído'];
 const types=['Plantão em Loja','Inauguração','Acompanhamento técnico','CFTV','Infraestrutura','PDV','Redes','Outro'];
-const techCats=['PDV','PDV Mobile','SITEF / Pinpad','Rede / Wi-Fi','Impressora','Sistema / Acesso','CFTV','Dúvida de procedimento','Outro'];
+const techCats=['PDV','PDV Mobile','SITEF / Pinpad','Rede / Wi-Fi','Impressora','Sistema / Acesso','CFTV','Cadastro de produto','Dúvida de procedimento','Outro'];
 const healthItems=[['pdv','PDVs Fixos'],['mobile','PDVs Mobile'],['pinpad','Pinpads / PIX'],['wifi','Wi-Fi / Link']];
 
 const baseStores=`1932 - RIO SUL
