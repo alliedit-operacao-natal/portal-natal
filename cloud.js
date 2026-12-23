@@ -191,7 +191,8 @@ function itensSensr(linhas){
  const iso=d=>{const m=String(d||'').match(/^\s*(\d{2})\/(\d{2})\/(\d{4})/);return m?m[3]+'-'+m[2]+'-'+m[1]:null}
  const itens=new Map();let portal=0
  linhas.slice(1).forEach(l=>{
-  const g=n=>String(l[cab.indexOf(n)]??'').trim(),id=g('idTicket'),assunto=g('Assunto')
+  // o Sensr exporta "R123456-não categorizado" antes da classificacao: o numero e o mesmo chamado
+  const g=n=>String(l[cab.indexOf(n)]??'').trim(),id=g('idTicket').replace(/\s*-\s*n[aã]o\s+categori.*$/i,''),assunto=g('Assunto')
   if(!id||g('Empresa').toUpperCase()!=='SEPHORA'||!iso(g('Dt_cad')))return
   // grupo SEPHORA - NATAL e aberturas de plantao/ocorrencias do proprio portal ja contam na coluna Portal
   if(/sephora\s*-\s*natal/i.test(g('Grupo técnico'))||/(Plant[aã]o em Loja|Ocorr[eê]ncia CH-\d+) \|.*\bOS (EXP|TST)-/i.test(assunto)){portal++;return}
