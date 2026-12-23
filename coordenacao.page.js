@@ -684,7 +684,8 @@ function draw(){
   if(!statusPedido)carregarStatus();
   const trocas=listarTrocas();carregarAcessos();
   $('title').textContent='Técnicos (Acesso Restrito)';$('cards').innerHTML='';
-  const rows=C.directory().filter(t=>!q||norm(t.name+' '+t.store+' '+(t.login||C.techLogin(t.name,t.store))).includes(q)||digits(q)&&t.cpf.includes(digits(q))).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  // usuarios de teste nao aparecem na lista
+  const rows=C.directory().filter(t=>!window.Cloud?.testes?.().has(t.id)).filter(t=>!q||norm(t.name+' '+t.store+' '+(t.login||C.techLogin(t.name,t.store))).includes(q)||digits(q)&&t.cpf.includes(digits(q))).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   $('count').textContent='Cadastros ('+rows.length+')';
   $('grid').innerHTML='<table><thead><tr><th>Nome completo</th><th>Login</th><th>Loja</th><th>Telefone</th><th>CPF</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(t=>'<tr><td><b>'+esc(t.name)+'</b></td><td><code>'+esc(t.login||C.techLogin(t.name,t.store))+'</code>'+seloAcesso(t.id)+'</td><td>'+esc(t.store)+'</td><td>'+esc(phoneFmt(t.tel))+'</td><td>***.***.***-'+esc(t.cpf.slice(-2))+'</td><td>'+seloStatus(t,trocas)+'</td><td style="white-space:nowrap"><button type="button" data-hist="'+esc(t.id)+'">Histórico</button> <button type="button" data-ed="'+esc(t.id)+'">Editar</button> <button type="button" data-desb="'+esc(t.id)+'">Desbloquear</button></td></tr>').join('')+'</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Cadastre o primeiro técnico.</p>':'');
   $('grid').querySelectorAll('[data-desb]').forEach(b=>b.onclick=()=>desbloquear(rows.find(t=>t.id===b.dataset.desb)));
