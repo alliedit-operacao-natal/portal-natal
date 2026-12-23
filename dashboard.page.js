@@ -562,7 +562,7 @@ function drawReport(report){
  const semFiltro=!F.de||F.de===$('fDe').min&&F.ate===$('fAte').max
  if(semFiltro)F.de=F.ate=''
  DB={...report,lojas,acionamentos,fonte:'Portal de Natal · Supabase',demo:false}
- SENSR=[...new Map(report.sensr.map(c=>[c.id,{...c,hora:hora(c.hora),solicitante:lojas.find(l=>l.codigo===c.loja)?.nome||c.loja,cat:'Atendimento em loja',cat3:'',tipo:'Requisição',grupo:'',status:'Vinculado',fech:'',resolvido:false}])).values()]
+ SENSR=[...new Map(report.sensr.map(c=>[c.id,{cat:'Atendimento em loja',cat3:'',tipo:'Requisição',grupo:'',status:'Vinculado',fech:'',resolvido:false,...c,hora:hora(c.hora),solicitante:lojas.find(l=>l.codigo===c.loja)?.nome||(c.loja?String(SephoraCore.storeLabel(c.loja)||c.loja).replace(/^\d{4}\s*-\s*/,''):'Sem loja')}])).values()]
  setupFilters();render()
 }
 let busy=false,prior=''

@@ -158,6 +158,65 @@ async function openMfaDialog(acao='ler',p_alvo=null){
  dlg.querySelector('#mfaLiga').onclick=()=>{if(confirm(r.ativo?'Desligar o código do Portal do Cliente?':'Voltar a exigir o código?'))refazer(r.ativo?'desligar':'ligar')}
  dlg.querySelectorAll('[data-alvo]').forEach(b=>b.onclick=()=>{if(confirm('Redefinir o autenticador de '+nome(b.dataset.alvo)+'? No próximo login será feito um novo cadastro.'))refazer('redefinir',b.dataset.alvo)})
 }
+// Planilha do Sensr (.xlsx) lida no proprio navegador; para o banco vao so numero, loja, datas, categoria, grupo e situacao
+async function lerXlsx(buf){
+ const v=new DataView(buf),td=new TextDecoder(),arq={}
+ let fim=buf.byteLength-22;while(fim>=0&&v.getUint32(fim,true)!==0x06054b50)fim--
+ if(fim<0)throw Error('Arquivo inválido. Envie o .xlsx exportado do Sensr.')
+ let p=v.getUint32(fim+16,true)
+ for(let i=v.getUint16(fim+10,true);i>0;i--){
+  const metodo=v.getUint16(p+10,true),tam=v.getUint32(p+20,true),n=v.getUint16(p+28,true),extra=v.getUint16(p+30,true),com=v.getUint16(p+32,true),local=v.getUint32(p+42,true)
+  const nome=td.decode(new Uint8Array(buf,p+46,n))
+  if(nome==='xl/sharedStrings.xml'||nome==='xl/worksheets/sheet1.xml'){
+   const ini=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true),bytes=new Uint8Array(buf,ini,tam)
+   arq[nome]=metodo===0?td.decode(bytes):await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()
+  }
+  p+=46+n+extra+com
+ }
+ const un=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,c)=>String.fromCharCode(c)).replace(/&amp;/g,'&')
+ const textos=[...(arq['xl/sharedStrings.xml']||'').matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>un([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join('')))
+ return [...(arq['xl/worksheets/sheet1.xml']||'').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map(linha=>{
+  const o=[]
+  for(const c of linha[1].matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+   const col=[...c[1]].reduce((a,l)=>a*26+l.charCodeAt(0)-64,0)-1,corpo=c[3]||'',num=(corpo.match(/<v>([\s\S]*?)<\/v>/)||[])[1]
+   o[col]=/t="s"/.test(c[2])?textos[+num]:un(num??(corpo.match(/<t[^>]*>([\s\S]*?)<\/t>/)||[])[1]??'')
+  }
+  return o
+ })
+}
+function itensSensr(linhas){
+ const cab=(linhas[0]||[]).map(h=>String(h||'').trim())
+ const falta=['idTicket','Status','Dt_cad','Hr_cad','Assunto','Empresa','SubCategoria'].filter(n=>!cab.includes(n))
+ if(falta.length)throw Error('Planilha sem as colunas: '+falta.join(', '))
+ const iso=d=>{const m=String(d||'').match(/^\s*(\d{2})\/(\d{2})\/(\d{4})/);return m?m[3]+'-'+m[2]+'-'+m[1]:null}
+ const itens=new Map();let portal=0
+ linhas.slice(1).forEach(l=>{
+  const g=n=>String(l[cab.indexOf(n)]??'').trim(),id=g('idTicket'),assunto=g('Assunto')
+  if(!id||g('Empresa').toUpperCase()!=='SEPHORA'||!iso(g('Dt_cad')))return
+  // grupo SEPHORA - NATAL e aberturas de plantao/ocorrencias do proprio portal ja contam na coluna Portal
+  if(/sephora\s*-\s*natal/i.test(g('Grupo técnico'))||/(Plant[aã]o em Loja|Ocorr[eê]ncia CH-\d+) \|.*\bOS (EXP|TST)-/i.test(assunto)){portal++;return}
+  const loja=(g('idLocations').match(/-\s*(\d{4})\b/)||g('solicitante').match(/^(\d{4})\b/)||g('Gestor').match(/^(\d{4})\b/)||assunto.match(/(?:Loja:?\s*|\|\s*)(\d{4})\b/i)||[])[1]||''
+  itens.set(id,{id,loja,data:iso(g('Dt_cad')),hora:g('Hr_cad').slice(0,5),fech:iso(g('Data Fechamento'))||iso(g('Data Resolução')),
+   cat:g('SubCategoria'),cat3:g('Categoria de 3 nível'),tipo:/incidente/i.test(g('Tipo'))?'Incidente':'Requisição',grupo:g('Grupo técnico'),status:g('Status')})
+ })
+ return {itens:[...itens.values()],portal}
+}
+function campoSensr(){
+ const campo=document.createElement('input');campo.type='file';campo.id='sensrArq';campo.accept='.xlsx';campo.hidden=true
+ campo.onchange=async()=>{
+  const arquivo=campo.files[0];if(!arquivo)return
+  try{
+   status('Lendo a planilha do Sensr…')
+   const {itens,portal}=itensSensr(await lerXlsx(await arquivo.arrayBuffer()))
+   if(!itens.length)throw Error('Nenhum chamado da Sephora na planilha.')
+   const r=await rpc('sensr_importar',{itens})
+   status('Sensr importado: '+r.gravados+' chamados ('+portal+' do próprio portal ignorados) · total no banco '+r.total)
+  }catch(e){status('Sensr não importado. '+e.message,true)}
+  campo.value=''
+ }
+ document.getElementById('cloudBar').append(campo)
+ return campo
+}
 // Segunda etapa do login: codigo do aplicativo autenticador (026_mfa.sql)
 function pedirCodigo(form,res,usuario){
  let box=form.querySelector('.mfa')
@@ -331,6 +390,8 @@ date:v.date,hora:v.hora,end:v.end,s:v.s,entrada:v.entrada,saida:v.saida,qrChecki
   if(role==='coordenacao'){
    action('👁 Visualizações',async()=>window.abrirVisualizacoes?.())
    action('📊 Consumo',async()=>window.abrirConsumo?.())
+   const arqSensr=campoSensr()
+   action('Importar Sensr',async()=>arqSensr.click())
    action('Autenticador',()=>openMfaDialog())
    action('Gerar link do cliente',async()=>openClientLinkDialog())
    action('Revogar link',async()=>{if(confirm('Invalidar TODOS os acessos do cliente e encerrar as sessões ativas?')){await admin('revogar');clientLinkInfo=null;status('Link revogado')}})
