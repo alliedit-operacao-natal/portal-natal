@@ -91,7 +91,8 @@ function listarTrocas(){
    antes=hoje;
   });
  });
- return lista.sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||a.loja.localeCompare(b.loja,'pt-BR'));
+ // uma troca ja registrada nao aparece de novo quando o check-in do mesmo dia a detecta
+ return lista.filter((t,n)=>lista.findIndex(u=>u.loja===t.loja&&u.dia===t.dia&&u.para===t.para)===n).sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||a.loja.localeCompare(b.loja,'pt-BR'));
 }
 function linhaDoTempo(loja){
  const lista=comCheckin().filter(x=>x.loja===loja).sort((a,b)=>a.date.localeCompare(b.date)||String(a.entrada).localeCompare(String(b.entrada)));

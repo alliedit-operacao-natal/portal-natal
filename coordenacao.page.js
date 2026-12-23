@@ -177,7 +177,8 @@ function listarTrocas(){
    antes=nomes;
   });
  });
- return lista.sort((a,b)=>b.dia.localeCompare(a.dia)||a.loja.localeCompare(b.loja,'pt-BR'));
+ // uma troca ja registrada nao aparece de novo quando o check-in do mesmo dia a detecta
+ return lista.filter((t,n)=>lista.findIndex(u=>u.loja===t.loja&&u.dia===t.dia&&u.para===t.para)===n).sort((a,b)=>b.dia.localeCompare(a.dia)||a.loja.localeCompare(b.loja,'pt-BR'));
 }
 const origemTroca=t=>t.manual?'Informada pela Coordenação':t.detectada?'Detectada no check-in':'Botão Substituir';
 function informarMotivo(t,motivo){
@@ -330,7 +331,8 @@ function zapComparar(historico,equipe,chamados,de,ate){
   const situacao=!pedidos.length?(meus.length?'Em dia':'Só mensagens'):!sem.length?'Em dia':!meus.length?'Não registra no portal':'Registra só parte';
   lista.push({t,dia:d.dia,msgs:d.msgs,pedidos,portal:meus.length,sem,situacao});
  });
- return lista.sort((a,b)=>b.dia.localeCompare(a.dia)||b.sem.length-a.sem.length||b.msgs.length-a.msgs.length||a.t.name.localeCompare(b.t.name,'pt-BR'));
+ // uma troca ja registrada nao aparece de novo quando o check-in do mesmo dia a detecta
+ return lista.filter((t,n)=>lista.findIndex(u=>u.loja===t.loja&&u.dia===t.dia&&u.para===t.para)===n).sort((a,b)=>b.dia.localeCompare(a.dia)||b.sem.length-a.sem.length||b.msgs.length-a.msgs.length||a.t.name.localeCompare(b.t.name,'pt-BR'));
 }
 let zapHistorico=[];
 function zapChamados(){
