@@ -3,7 +3,8 @@ Cloud.start('cliente',function(){
 "use strict";
 const Auth=window.AuthGate,C=window.SephoraCore,{$,esc,norm,fmtHm,today}=C;
 const ROLE='cliente',box=$('box'),closeBtn='<button style="float:right" data-close-dialog>Fechar</button>';
-let page=0,f=-1,data=[];
+let page=0,f=-1,data=[],dia=today();
+const doDia=()=>data.filter(x=>x.date===dia);
 
 function showApp(sess){
  $('authGate').hidden=true;$('tabs').hidden=false;$('appMain').hidden=false;
@@ -19,6 +20,7 @@ function draw(){
  $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(+b.dataset.pg===3){location.href='dashboard.html'+(/[?&]previa/.test(location.search)?'?previa=1':'?cliente=1'+location.hash);return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
  const q=norm($('q').value);
  $('bRep').hidden=$('bCsv').hidden=page===2;
+ $('diaBox').style.display=page===0?'flex':'none';$('dia').value=dia;
  if(page===2){desenharTrocas(q);return}
  if(page===1){
   $('title').textContent='Chamados nas Lojas';
@@ -35,7 +37,7 @@ function draw(){
   return;
  }
  $('title').textContent='Cobertura das Lojas';
- const en=data.map((x,i)=>({x,i,d:C.shiftDiag(x,now)})).filter(o=>!q||norm(o.x.loja+' '+o.x.tecnico+' '+o.d.label).includes(q));
+ const en=data.map((x,i)=>({x,i,d:C.shiftDiag(x,now)})).filter(o=>o.x.date===dia).filter(o=>!q||norm(o.x.loja+' '+o.x.tecnico+' '+o.d.label).includes(q));
  const isPresent=d=>['active','cp_wait','break','break_over','cp_fail'].includes(d.kind);
  const isAtt=d=>['late','absent','cp_fail','break_over'].includes(d.kind);
  const callsTot=en.reduce((a,o)=>a+(o.x.chamados||[]).length,0);
@@ -51,7 +53,7 @@ function draw(){
  $('count').textContent='Lojas ('+rows.length+')';
  $('grid').innerHTML='<table><thead><tr><th>Loja</th><th>Técnico</th><th>Presença Validada</th><th>Chamados</th><th>Status</th><th></th></tr></thead><tbody>'+
   rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'</td><td>'+(x.qrCheckin?'<small style="color:var(--green)">✓ Entrada confirmada</small>':'—')+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td><button type="button" data-det="'+i+'">Resumo ›</button></td></tr>').join('')+
-  '</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Nenhuma loja encontrada.</p>':'');
+  '</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Nenhuma loja nesta data.</p>':'');
  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
 }
 /* ---------- Histórico de técnicos (somente leitura) ---------- */
@@ -88,15 +90,13 @@ function linhaDoTempo(loja){
 }
 function desenharTrocas(q){
  $('title').textContent='Histórico de técnicos por loja';
- const todas=listarTrocas(),todasLojas=[...new Set(comCheckin().map(x=>x.loja))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+ const todas=listarTrocas();
  const vistas=todas.filter(t=>!q||norm([t.loja,t.de,t.para,t.motivo,diaBr(t.dia)].join(' ')).includes(q));
- const lojas=todasLojas.filter(l=>!q||norm(l+' '+comCheckin().filter(x=>x.loja===l).map(x=>x.tecnico).join(' ')).includes(q));
  $('cards').innerHTML=[['Trocas no período',todas.length],['Lojas com troca',new Set(todas.map(t=>t.loja)).size]].map(([n,v])=>'<button>'+n+'<b>'+String(v).padStart(2,'0')+'</b></button>').join('');
  $('count').textContent='Trocas ('+vistas.length+')';
  $('grid').innerHTML='<table><thead><tr><th>Data</th><th>Loja</th><th>Saiu</th><th>Entrou</th><th>Motivo</th><th></th></tr></thead><tbody>'+
   vistas.map(t=>'<tr><td>'+esc(diaBr(t.dia))+'</td><td><b>'+esc(t.loja)+'</b></td><td>'+esc(t.de)+'</td><td><b>'+esc(t.para)+'</b></td><td style="white-space:normal">'+esc(t.motivo||'—')+'</td><td><button type="button" data-tempo="'+esc(t.loja)+'">Linha do tempo</button></td></tr>').join('')+
-  '</tbody></table>'+(!vistas.length?'<p style="padding:24px;text-align:center">Nenhuma troca encontrada.</p>':'')+
-  '<h3 style="padding:0 18px">Histórico por loja</h3><p style="padding:0 18px 18px;display:flex;flex-wrap:wrap;gap:8px">'+lojas.map(l=>'<button type="button" data-tempo="'+esc(l)+'">'+esc(l)+'</button>').join('')+'</p>';
+  '</tbody></table>'+(!vistas.length?'<p style="padding:24px;text-align:center">Nenhuma troca encontrada.</p>':'');
  $('grid').querySelectorAll('[data-tempo]').forEach(b=>b.onclick=()=>linhaDoTempo(b.dataset.tempo));
 }
 function openDetail(i){
@@ -109,19 +109,20 @@ function openDetail(i){
 }
 function openReport(){
  const now=Date.now();let pres=0,net=0,calls=0;
- const rows=data.map(x=>{const d=C.shiftDiag(x,now),h=C.shiftHours(x,now);if(x.entrada)pres++;net+=h.netMin;calls+=(x.chamados||[]).length;return {x,d,h}});
+ const rows=doDia().map(x=>{const d=C.shiftDiag(x,now),h=C.shiftHours(x,now);if(x.entrada)pres++;net+=h.netMin;calls+=(x.chamados||[]).length;return {x,d,h}});
  box.className='wide';
- box.innerHTML=closeBtn+'<div class="rep-head"><div><div class="rep-brand">SEPHORA · RELATÓRIO EXECUTIVO</div><h2 style="margin:2px 0 0">Cobertura Técnica Diária</h2></div><small>Data: '+esc(today().split('-').reverse().join('/'))+' · '+fmtHm(now)+' (UTC−3)</small></div>'+
-  '<div class="rep-kpis"><div class="rep-kpi"><small>Presença</small><b>'+pres+'/'+data.length+'</b></div><div class="rep-kpi"><small>Chamados</small><b>'+calls+'</b></div></div>'+
+ box.innerHTML=closeBtn+'<div class="rep-head"><div><div class="rep-brand">SEPHORA · RELATÓRIO EXECUTIVO</div><h2 style="margin:2px 0 0">Cobertura Técnica Diária</h2></div><small>Data: '+esc(dia.split('-').reverse().join('/'))+' · '+fmtHm(now)+' (UTC−3)</small></div>'+
+  '<div class="rep-kpis"><div class="rep-kpi"><small>Presença</small><b>'+pres+'/'+rows.length+'</b></div><div class="rep-kpi"><small>Chamados</small><b>'+calls+'</b></div></div>'+
   '<div class="rep-tbl-wrap"><table><thead><tr><th>Loja</th><th>Técnico</th><th>Chamados</th><th>Status</th></tr></thead><tbody>'+
   rows.map(({x,d,h})=>'<tr><td><b>'+esc(x.loja)+'</b></td><td>'+esc(x.tecnico)+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td></tr>').join('')+
   '</tbody></table></div><div class="t-sub no-print" style="margin:14px 0 0"><button type="button" class="dark" data-print>Imprimir / Salvar PDF</button><button type="button" id="repCsvBtn">⬇ Exportar CSV</button></div>';
  box.showModal();
- $('repCsvBtn').onclick=()=>C.downloadCsv(C.buildDailyCsv(data,Date.now(),true),'cobertura-sephora');
+ $('repCsvBtn').onclick=()=>C.downloadCsv(C.buildDailyCsv(doDia(),Date.now(),true),'cobertura-sephora-'+dia);
 }
 
 $('q').oninput=draw;
-$('bCsv').onclick=()=>C.downloadCsv(C.buildDailyCsv(data,Date.now(),true),'cobertura-sephora');
+$('dia').onchange=()=>{dia=$('dia').value||today();f=-1;draw()};
+$('bCsv').onclick=()=>C.downloadCsv(C.buildDailyCsv(doDia(),Date.now(),true),'cobertura-sephora-'+dia);
 $('bRep').onclick=openReport;
 showApp(Cloud.session());
 setInterval(async()=>{
