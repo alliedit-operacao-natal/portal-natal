@@ -225,16 +225,11 @@ function carregarAcessos(){
  if(Date.now()-acessosEm<30000)return;acessosEm=Date.now();
  Cloud.acessoTecnico('ler').then(r=>{acessos=r;if(page===4)draw()},e=>{console.error(e)});
 }
-const seloAcesso=id=>((acessos.bloqueados||[]).includes(id)?'<small style="color:var(--red);font-weight:700">Bloqueado</small>':'')+((acessos.individuais||[]).includes(id)?'<small>Senha individual</small>':'');
-async function redefinirSenha(t){
- if(!confirm('Gerar uma senha nova para '+t.name+'?\n\nA senha atual dele para de funcionar no próximo login.'))return;
- try{
-  const r=await Cloud.acessoTecnico('redefinir',t.id);acessos=r;draw();
-  prompt('Anote ou copie agora: a senha não aparece de novo.','Usuário: '+r.login+'  |  Senha: '+r.senha);
- }catch(e){alert('Não foi possível redefinir. '+e.message)}
-}
+const seloAcesso=id=>(acessos.bloqueados||[]).includes(id)?'<small style="color:var(--red);font-weight:700">Bloqueado</small>':'';
+// Desbloquear libera o login e volta a senha padrão (029_desbloquear_padrao.sql)
 async function desbloquear(t){
- try{acessos=await Cloud.acessoTecnico('desbloquear',t.id);draw();alert('Acesso de '+t.name+' desbloqueado.')}
+ if(!confirm('Desbloquear '+t.name+' e voltar para a senha padrão?'))return;
+ try{acessos=await Cloud.acessoTecnico('desbloquear',t.id);draw();alert('Acesso de '+t.name+' desbloqueado. Ele entra com a senha padrão.')}
  catch(e){alert('Não foi possível desbloquear. '+e.message)}
 }
 function carregarStatus(id,valor){
@@ -691,8 +686,7 @@ function draw(){
   $('title').textContent='Técnicos (Acesso Restrito)';$('cards').innerHTML='';
   const rows=C.directory().filter(t=>!q||norm(t.name+' '+t.store+' '+(t.login||C.techLogin(t.name,t.store))).includes(q)||digits(q)&&t.cpf.includes(digits(q))).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   $('count').textContent='Cadastros ('+rows.length+')';
-  $('grid').innerHTML='<table><thead><tr><th>Nome completo</th><th>Login</th><th>Loja</th><th>Telefone</th><th>CPF</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(t=>'<tr><td><b>'+esc(t.name)+'</b></td><td><code>'+esc(t.login||C.techLogin(t.name,t.store))+'</code>'+seloAcesso(t.id)+'</td><td>'+esc(t.store)+'</td><td>'+esc(phoneFmt(t.tel))+'</td><td>***.***.***-'+esc(t.cpf.slice(-2))+'</td><td>'+seloStatus(t,trocas)+'</td><td style="white-space:nowrap"><button type="button" data-hist="'+esc(t.id)+'">Histórico</button> <button type="button" data-ed="'+esc(t.id)+'">Editar</button> <button type="button" data-senha="'+esc(t.id)+'">Redefinir senha</button> <button type="button" data-desb="'+esc(t.id)+'">Desbloquear</button></td></tr>').join('')+'</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Cadastre o primeiro técnico.</p>':'');
-  $('grid').querySelectorAll('[data-senha]').forEach(b=>b.onclick=()=>redefinirSenha(rows.find(t=>t.id===b.dataset.senha)));
+  $('grid').innerHTML='<table><thead><tr><th>Nome completo</th><th>Login</th><th>Loja</th><th>Telefone</th><th>CPF</th><th>Status</th><th></th></tr></thead><tbody>'+rows.map(t=>'<tr><td><b>'+esc(t.name)+'</b></td><td><code>'+esc(t.login||C.techLogin(t.name,t.store))+'</code>'+seloAcesso(t.id)+'</td><td>'+esc(t.store)+'</td><td>'+esc(phoneFmt(t.tel))+'</td><td>***.***.***-'+esc(t.cpf.slice(-2))+'</td><td>'+seloStatus(t,trocas)+'</td><td style="white-space:nowrap"><button type="button" data-hist="'+esc(t.id)+'">Histórico</button> <button type="button" data-ed="'+esc(t.id)+'">Editar</button> <button type="button" data-desb="'+esc(t.id)+'">Desbloquear</button></td></tr>').join('')+'</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Cadastre o primeiro técnico.</p>':'');
   $('grid').querySelectorAll('[data-desb]').forEach(b=>b.onclick=()=>desbloquear(rows.find(t=>t.id===b.dataset.desb)));
   $('grid').querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>historicoTecnico(rows.find(t=>t.id===b.dataset.hist)));
   $('grid').querySelectorAll('[data-status]').forEach(e=>e.onchange=()=>{const id=e.dataset.status,v=e.value;e.blur();e.disabled=true;carregarStatus(id,v)});
