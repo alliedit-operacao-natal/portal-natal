@@ -245,7 +245,7 @@ function renderOverall(){
       '<div class="dup"><div><span class="big">'+n+'</span><small>'+(n===1?'loja':'lojas')+'</small></div><div><span class="big">'+nf.format(S.t)+'</span><small>'+(S.t===1?'atendimento':'atendimentos')+'</small></div></div></button>'};
   const med=(S,ac)=>ac?' · média de '+f1(S.t/ac)+' por loja':'';
   const LIM=12;const mxA=Math.max(1,...L.map(x=>x.t));
-  const tecCell=x=>'<b>'+(x.tec?'Com vínculo':'Sem vínculo')+'</b>';
+  const tecCell=x=>'<b>'+(x.tec?'Engemon':'Allied IT')+'</b>';
   const cells=(x,bar)=>'<td class="n">'+x.g+'</td><td class="n">'+x.sn+'</td><td class="n tt">'+x.t+'</td><td class="n">'+(bar?'<span class="pb2"><i style="width:'+(x.t/mxA*100)+'%"></i></span>':'')+pct(x.t,totAll)+'</td>'+
     '<td class="n">'+x.res+'</td><td class="n">'+(x.esc&&bar?'<b style="color:var(--red)">'+x.esc+'</b>':x.esc)+'</td><td class="n">'+x.inc+'</td><td class="n">'+x.req+'</td><td>'+(x.cat?esc(x.cat[0])+' <small style="color:var(--muted)">('+x.cat[1]+')</small>':'—')+'</td>';
   const tbl=(k,title,list,withTec,extra)=>{

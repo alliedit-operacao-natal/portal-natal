@@ -434,7 +434,7 @@ function save(data,before){
  }
 }
 window.addEventListener('beforeunload',e=>{if(busy||failed){e.preventDefault();e.returnValue=true}})
-window.Cloud={lojasCobertas:async()=>{
+window.Cloud={acessoTecnico:(acao,id)=>rpc('tecnico_acesso',{acao,p_tecnico:id||null}),lojasCobertas:async()=>{
  if(previa)return [...new Set(staff.filter(t=>!testes.has(t.id)).map(t=>t.store))]
  const d=await rpc('cliente_dashboard',{chave:clientAuth.chave,sessao:clientAuth.sessao})
  return (d.lojas||[]).filter(l=>l.coberta).map(l=>l.codigo+' - '+l.nome)
