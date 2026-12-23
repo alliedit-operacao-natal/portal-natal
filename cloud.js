@@ -95,16 +95,16 @@ function action(label,fn){
  const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){status(e.message,true)}finally{b.disabled=false}}
  document.getElementById('cloudBar').append(b)
 }
-function openClientLinkDialog(){
+async function openClientLinkDialog(){
+ const {acessos=[]}=await rpc('cliente_acesso',{})
  let dlg=document.getElementById('box')
  if(!dlg){dlg=document.createElement('dialog');dlg.id='box';document.body.append(dlg)}
  dlg.className=''
- const activeInfo=clientLinkInfo
-  ?'<p style="font-size:12.5px;color:var(--muted);margin:0 0 12px">Link ativo atual: <b>'+C.esc(clientLinkInfo.usuario)+'</b> (válido até '+C.esc(new Date(clientLinkInfo.validade).toLocaleString('pt-BR'))+'). Gerar um novo invalida imediatamente o anterior.</p>'
-  :'<p style="font-size:12.5px;color:var(--muted);margin:0 0 12px">O link expira em 7 dias e exige usuário e senha para abrir os dados.</p>'
+ const activeInfo='<p style="font-size:12.5px;color:var(--muted);margin:0 0 12px">Cada pessoa tem link, senha e autenticador próprios, válidos por 7 dias. Gerar de novo para o mesmo e-mail troca só o acesso dele.</p>'+
+  (acessos.length?'<p style="font-size:12.5px;margin:0 0 12px"><b>Acessos ativos:</b><br>'+acessos.map(a=>C.esc(a.usuario)+' (até '+C.esc(new Date(a.validade).toLocaleDateString('pt-BR'))+')').join('<br>')+'</p>':'')
  dlg.innerHTML='<button type="button" style="float:right" data-close-dialog>Fechar</button><h2>Gerar link protegido do Cliente</h2>'+activeInfo+
   '<form id="clientLinkGen" autocomplete="off">'+
-  '<label>Usuário ou e-mail autorizado<input id="lnkUser" required minlength="3" maxlength="120" placeholder="Ex.: sephora.natal ou gestao@sephora.com.br" value="'+C.esc(clientLinkInfo?.usuario||'')+'"></label>'+
+  '<label>Usuário ou e-mail autorizado<input id="lnkUser" required minlength="3" maxlength="120" placeholder="Ex.: nome.sobrenome@sephora.com"></label>'+
   '<label>Senha de acesso (mín. 8 caracteres)<div style="display:flex;gap:8px;align-items:center"><input id="lnkPass" type="text" required minlength="8" maxlength="128" style="flex:1;margin:5px 0 0" value="'+C.esc(randomPassword(10))+'"><button type="button" id="lnkRand" style="margin:5px 0 0;white-space:nowrap">Gerar outra senha</button></div></label>'+
   '<p id="errorMsg" role="alert"></p>'+
   '<div class="t-sub" style="margin:12px 0 0"><button type="submit" class="dark">Gerar link com login</button></div>'+
@@ -122,7 +122,7 @@ function openClientLinkDialog(){
   if(senha.length<8){err.textContent='A senha precisa ter pelo menos 8 caracteres.';return}
   btn.disabled=true
   try{
-   const res=await admin('link',{usuario,senha})
+   const res=await rpc('cliente_acesso',{usuario_in:usuario,senha_in:senha})
    clientLinkInfo=res
    const link=new URL('cliente.html#'+res.id,location.href).href
    const fullText='Portal do Cliente Sephora (Operação Natal)\nLink: '+link+'\nUsuário: '+usuario+'\nSenha: '+senha+'\nValidade: '+new Date(res.validade).toLocaleString('pt-BR')
@@ -132,14 +132,46 @@ function openClientLinkDialog(){
     '<label>Usuário<input id="outUser" readonly value="'+C.esc(usuario)+'"></label>'+
     '<label>Senha (exibida somente agora)<input id="outPass" readonly value="'+C.esc(senha)+'"></label>'+
     '<p id="copyState" style="font-size:12.5px;color:var(--muted);margin:0 0 8px"></p>'+
-    '<div class="t-sub" style="margin:0"><button type="button" class="dark" id="copyAll">Copiar acesso completo</button><button type="button" id="copyOnlyLink">Copiar apenas o link</button></div>'
+    '<div class="t-sub" style="margin:0"><button type="button" class="dark" id="copyAll">Copiar acesso completo</button><button type="button" id="copyOnlyLink">Copiar apenas o link</button><button type="button" id="lnkOutro">Cadastrar outro</button></div>'
    const copyMsg=dlg.querySelector('#copyState')
+   dlg.querySelector('#lnkOutro').onclick=()=>{dlg.close();openClientLinkDialog().catch(x=>status(x.message,true))}
    dlg.querySelector('#copyAll').onclick=async()=>{try{await navigator.clipboard.writeText(fullText);copyMsg.textContent='Acesso completo copiado.'}catch{copyMsg.textContent='Não foi possível copiar automaticamente. Selecione os campos acima.'}}
    dlg.querySelector('#copyOnlyLink').onclick=async()=>{try{await navigator.clipboard.writeText(link);copyMsg.textContent='Link copiado.'}catch{copyMsg.textContent='Não foi possível copiar automaticamente. Selecione o campo do link.'}}
    status('Link do cliente atualizado ('+usuario+')')
   }catch(ex){err.textContent=ex.message;btn.disabled=false}
  }
 }
+// Coordenacao: quem tem autenticador, redefinir (celular perdido) e ligar/desligar
+async function openMfaDialog(acao='ler',p_alvo=null){
+ const r=await rpc('mfa',{acao,p_alvo})
+ let dlg=document.getElementById('box')
+ if(!dlg){dlg=document.createElement('dialog');dlg.id='box';document.body.append(dlg)}
+ dlg.className=''
+ const nome=a=>'Cliente · '+a.slice(4)
+ dlg.innerHTML='<button type="button" style="float:right" data-close-dialog>Fechar</button><h2>Autenticador (MFA)</h2>'+
+  '<p>Portal do Cliente: <b>'+(r.ativo?'código exigido no login':'desligado, entra só com senha')+'</b></p>'+
+  '<p><button type="button" id="mfaLiga">'+(r.ativo?'Desligar para todos':'Ligar')+'</button></p>'+
+  (r.itens.length?r.itens.map(i=>'<p style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin:8px 0"><span>'+C.esc(nome(i.alvo))+' — '+(i.confirmado?'cadastrado':'aguardando o primeiro código')+'</span><button type="button" data-alvo="'+C.esc(i.alvo)+'">Redefinir</button></p>').join(''):'<p>Ninguém cadastrou o autenticador ainda.</p>')+
+  '<p id="errorMsg" role="alert"></p>'
+ if(!dlg.open)dlg.showModal()
+ const refazer=(a,alvo)=>openMfaDialog(a,alvo).catch(e=>{dlg.querySelector('#errorMsg').textContent=e.message})
+ dlg.querySelector('#mfaLiga').onclick=()=>{if(confirm(r.ativo?'Desligar o código do Portal do Cliente?':'Voltar a exigir o código?'))refazer(r.ativo?'desligar':'ligar')}
+ dlg.querySelectorAll('[data-alvo]').forEach(b=>b.onclick=()=>{if(confirm('Redefinir o autenticador de '+nome(b.dataset.alvo)+'? No próximo login será feito um novo cadastro.'))refazer('redefinir',b.dataset.alvo)})
+}
+// Segunda etapa do login: codigo do aplicativo autenticador (026_mfa.sql)
+function pedirCodigo(form,res,usuario){
+ let box=form.querySelector('.mfa')
+ if(!box){box=document.createElement('div');box.className='mfa';form.querySelector('button[type="submit"]').before(box)}
+ const chave=res.segredo||''
+ box.innerHTML=(res.mfa==='cadastrar'
+  ?'<p><b>Primeiro acesso com autenticador</b><br>1. Instale o Okta Verify, o Microsoft Authenticator ou o Google Authenticator. No Okta Verify, toque em +, escolha Other (Outro) e digite a chave.<br>2. Toque no link abaixo (no celular) ou adicione uma conta digitando a chave.<br>3. Digite o código de 6 números que o aplicativo mostrar.</p>'+
+   '<p><a href="otpauth://totp/'+encodeURIComponent('Portal Sephora:'+usuario)+'?secret='+C.esc(chave)+'&issuer='+encodeURIComponent('Portal Sephora')+'">Abrir no aplicativo autenticador</a></p>'+
+   '<p>Chave: <code style="font-size:14px;word-break:break-all;user-select:all">'+C.esc(chave.replace(/(.{4})/g,'$1 ').trim())+'</code></p>'
+  :'')+
+  '<label>Código do autenticador<input type="text" class="mfa-code" required inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6 números"></label>'
+ box.querySelector('.mfa-code').focus()
+}
+const codigoMfa=form=>{const c=form.querySelector('.mfa-code');return c?{codigo_in:c.value.trim()}:{}}
 function clientLogin(render,message){
  const panel=document.querySelector('.app')
  panel.hidden=true
@@ -156,7 +188,8 @@ function clientLogin(render,message){
   if(!chave){msg.textContent='Confira o link ou código enviado pela Coordenação.';return}
   btn.disabled=true
   try{
-   const res=await rpc('cliente_entrar',{chave,usuario_in:form.querySelector('#clientUser').value.trim(),senha_in:form.querySelector('#clientPass').value})
+   const res=await rpc('cliente_entrar',{chave,usuario_in:form.querySelector('#clientUser').value.trim(),senha_in:form.querySelector('#clientPass').value,...codigoMfa(form)})
+   if(res?.mfa){pedirCodigo(form,res,form.querySelector('#clientUser').value.trim().toLowerCase());msg.textContent=res.erro||'';return}
    if(!res||!res.ok){msg.textContent=res?.erro||'Não foi possível validar o acesso.';return}
    clientAuth={chave,sessao:res.sessao,usuario:res.usuario}
    writeSession(clientKey,clientAuth)
@@ -298,8 +331,9 @@ date:v.date,hora:v.hora,end:v.end,s:v.s,entrada:v.entrada,saida:v.saida,qrChecki
   if(role==='coordenacao'){
    action('👁 Visualizações',async()=>window.abrirVisualizacoes?.())
    action('📊 Consumo',async()=>window.abrirConsumo?.())
+   action('Autenticador',()=>openMfaDialog())
    action('Gerar link do cliente',async()=>openClientLinkDialog())
-   action('Revogar link',async()=>{if(confirm('Invalidar o link do cliente e encerrar as sessões ativas?')){await admin('revogar');clientLinkInfo=null;status('Link revogado')}})
+   action('Revogar link',async()=>{if(confirm('Invalidar TODOS os acessos do cliente e encerrar as sessões ativas?')){await admin('revogar');clientLinkInfo=null;status('Link revogado')}})
   }
   window.addEventListener('storage',e=>{if(e.key===sessionKey&&!e.newValue)location.reload()})
  }
