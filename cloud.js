@@ -373,7 +373,11 @@ function save(data,before){
  }
 }
 window.addEventListener('beforeunload',e=>{if(busy||failed){e.preventDefault();e.returnValue=true}})
-window.Cloud={comparativo:(itens=null)=>rpc('comparativo',{itens}),consumo:(egress=null,log=null,storage=null)=>rpc('consumo',{egress_in:egress,log_in:log,storage_in:storage}),faltas:(loja=null,dia=null,motivo=null,obs=null)=>rpc('faltas',{loja_in:loja,dia_in:dia,motivo_in:motivo,obs_in:obs}),statusTecnico:(id=null,valor=null)=>rpc('status',{id_in:id,valor_in:valor}),start,report:()=>reportData,dashboard:async()=>role!=='painel_cliente'?rpc('dashboard',{}):previa?semTexto(await rpc('dashboard',{})):rpc('cliente_dashboard',{chave:clientAuth.chave,sessao:clientAuth.sessao}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,testes:()=>testes,load:()=>shifts,
+window.Cloud={lojasCobertas:async()=>{
+ if(previa)return [...new Set(staff.filter(t=>!testes.has(t.id)).map(t=>t.store))]
+ const d=await rpc('cliente_dashboard',{chave:clientAuth.chave,sessao:clientAuth.sessao})
+ return (d.lojas||[]).filter(l=>l.coberta).map(l=>l.codigo+' - '+l.nome)
+},comparativo:(itens=null)=>rpc('comparativo',{itens}),consumo:(egress=null,log=null,storage=null)=>rpc('consumo',{egress_in:egress,log_in:log,storage_in:storage}),faltas:(loja=null,dia=null,motivo=null,obs=null)=>rpc('faltas',{loja_in:loja,dia_in:dia,motivo_in:motivo,obs_in:obs}),statusTecnico:(id=null,valor=null)=>rpc('status',{id_in:id,valor_in:valor}),start,report:()=>reportData,dashboard:async()=>role!=='painel_cliente'?rpc('dashboard',{}):previa?semTexto(await rpc('dashboard',{})):rpc('cliente_dashboard',{chave:clientAuth.chave,sessao:clientAuth.sessao}),storeQr:(codigo=null)=>rpc('qr_loja',{codigo_in:codigo||null}),staffData,save,logout,session,qrs:()=>qr,directory:()=>staff,testes:()=>testes,load:()=>shifts,
  techProfile:()=>access?{id:access.id,usuario:access.usuario,nome:access.nome,loja:access.loja}:null,
  clientLink:()=>clientLinkInfo,
  async check(nome,loja,leitura){

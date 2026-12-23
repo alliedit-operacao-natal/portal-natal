@@ -4,7 +4,18 @@ Cloud.start('cliente',function(){
 const Auth=window.AuthGate,C=window.SephoraCore,{$,esc,norm,fmtHm,today}=C;
 const ROLE='cliente',box=$('box'),closeBtn='<button style="float:right" data-close-dialog>Fechar</button>';
 let page=0,f=-1,data=[],dia=today();
-const doDia=()=>data.filter(x=>x.date===dia);
+let lojasOp=[],linhas=[];
+const SEM='Atraso · sem check-in';
+// Linhas do dia: cada loja da operação que ainda não iniciou (primeiro) e cada check-in feito
+function doDia(){
+ const cod=l=>String(l).slice(0,4),dele=data.filter(x=>x.date===dia),feitos=dele.filter(x=>x.entrada),faltam=new Map();
+ lojasOp.forEach(l=>faltam.set(cod(l),{id:'',loja:l,tecnico:'—',date:dia,hora:'10:00',end:'22:00',s:0,entrada:null,chamados:[],marks:{},randomSlots:[]}));
+ dele.filter(x=>!x.entrada).forEach(x=>faltam.set(cod(x.loja),x));
+ feitos.forEach(x=>faltam.delete(cod(x.loja)));
+ return [...faltam.values()].sort((a,b)=>a.loja.localeCompare(b.loja,'pt-BR')).concat(feitos);
+}
+const diag=(x,now)=>x.entrada?C.shiftDiag(x,now):{kind:'late',label:SEM,pill:'s2'};
+const csvDia=()=>C.downloadCsv(C.buildDailyCsv(doDia(),Date.now(),true).replace(/Não compareceu \(\+\d+m\)|Atrasado \(\+\d+m\)|Aguardando check-in/g,SEM),'cobertura-sephora-'+dia);
 
 function showApp(sess){
  $('authGate').hidden=true;$('tabs').hidden=false;$('appMain').hidden=false;
@@ -12,6 +23,7 @@ function showApp(sess){
  $('btnLogout').onclick=Cloud.logout;
  data=C.loadShifts();
  draw();
+ Cloud.lojasCobertas().then(l=>{lojasOp=l;draw()}).catch(e=>console.warn('Lista de lojas indisponível',e));
 }
 function draw(){
  const sess=Cloud.session();
@@ -37,12 +49,12 @@ function draw(){
   return;
  }
  $('title').textContent='Cobertura das Lojas';
- const en=data.map((x,i)=>({x,i,d:C.shiftDiag(x,now)})).filter(o=>o.x.date===dia).filter(o=>!q||norm(o.x.loja+' '+o.x.tecnico+' '+o.d.label).includes(q));
+ linhas=doDia();const en=linhas.map((x,i)=>({x,i,d:diag(x,now)})).filter(o=>!q||norm(o.x.loja+' '+o.x.tecnico+' '+o.d.label).includes(q));
  const isPresent=d=>['active','cp_wait','break','break_over','cp_fail'].includes(d.kind);
  const isAtt=d=>['late','absent','cp_fail','break_over'].includes(d.kind);
  const callsTot=en.reduce((a,o)=>a+(o.x.chamados||[]).length,0);
  $('cards').innerHTML=[
-  ['Lojas Monitoradas',en.length],
+  ['Lojas Monitoradas',new Set(en.map(o=>o.x.loja.slice(0,4))).size],
   ['Presença Confirmada',en.filter(o=>isPresent(o.d)).length],
   ['Atenção / Atraso',en.filter(o=>isAtt(o.d)).length],
   ['Chamados Atendidos',callsTot],
@@ -52,7 +64,7 @@ function draw(){
  const rows=en.filter(o=>f<0||(f===0&&isPresent(o.d))||(f===1&&isAtt(o.d))||(f===2&&(o.x.chamados||[]).length>0)||(f===3&&o.d.kind==='done'));
  $('count').textContent='Lojas ('+rows.length+')';
  $('grid').innerHTML='<table><thead><tr><th>Loja</th><th>Técnico</th><th>Presença Validada</th><th>Chamados</th><th>Status</th><th></th></tr></thead><tbody>'+
-  rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'</td><td>'+(x.qrCheckin?'<small style="color:var(--green)">✓ Entrada confirmada</small>':'—')+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td><button type="button" data-det="'+i+'">Resumo ›</button></td></tr>').join('')+
+  rows.map(({x,i,d})=>'<tr><td><b>'+esc(x.loja)+'</b><small>'+esc(x.id)+'</small></td><td>'+esc(x.tecnico)+'</td><td>'+(x.qrCheckin?'<small style="color:var(--green)">✓ Entrada confirmada</small>':'—')+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td><td>'+(x.entrada?'<button type="button" data-det="'+i+'">Resumo ›</button>':'')+'</td></tr>').join('')+
   '</tbody></table>'+(!rows.length?'<p style="padding:24px;text-align:center">Nenhuma loja nesta data.</p>':'');
  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
 }
@@ -100,7 +112,7 @@ function desenharTrocas(q){
  $('grid').querySelectorAll('[data-tempo]').forEach(b=>b.onclick=()=>linhaDoTempo(b.dataset.tempo));
 }
 function openDetail(i){
- const x=data[i],d=C.shiftDiag(x,Date.now()),h=C.shiftHours(x,Date.now());
+ const x=linhas[i],d=C.shiftDiag(x,Date.now()),h=C.shiftHours(x,Date.now());
  box.className='';
  box.innerHTML=closeBtn+'<h2>'+esc(x.loja)+'</h2><p>'+esc(x.tecnico)+' · <em class="'+d.pill+'">'+esc(d.label)+'</em></p>'+
   (x.chamados?.length?'<h3>Atendimentos na loja ('+x.chamados.length+')</h3>'+x.chamados.map(c=>'<p><b>'+esc(c.hora)+' · '+esc(c.cat)+(c.equip?' ('+esc(c.equip)+')':'')+'</b><br>'+esc(c.desc)+'<br><small>'+esc(c.status==='Resolvido em loja'?'Resolvido':'Em tratamento')+'</small></p>').join(''):'')+
@@ -109,7 +121,7 @@ function openDetail(i){
 }
 function openReport(){
  const now=Date.now();let pres=0,net=0,calls=0;
- const rows=doDia().map(x=>{const d=C.shiftDiag(x,now),h=C.shiftHours(x,now);if(x.entrada)pres++;net+=h.netMin;calls+=(x.chamados||[]).length;return {x,d,h}});
+ const rows=doDia().map(x=>{const d=diag(x,now),h=C.shiftHours(x,now);if(x.entrada)pres++;net+=h.netMin;calls+=(x.chamados||[]).length;return {x,d,h}});
  box.className='wide';
  box.innerHTML=closeBtn+'<div class="rep-head"><div><div class="rep-brand">SEPHORA · RELATÓRIO EXECUTIVO</div><h2 style="margin:2px 0 0">Cobertura Técnica Diária</h2></div><small>Data: '+esc(dia.split('-').reverse().join('/'))+' · '+fmtHm(now)+' (UTC−3)</small></div>'+
   '<div class="rep-kpis"><div class="rep-kpi"><small>Presença</small><b>'+pres+'/'+rows.length+'</b></div><div class="rep-kpi"><small>Chamados</small><b>'+calls+'</b></div></div>'+
@@ -117,12 +129,12 @@ function openReport(){
   rows.map(({x,d,h})=>'<tr><td><b>'+esc(x.loja)+'</b></td><td>'+esc(x.tecnico)+'</td><td>'+(x.chamados||[]).length+'</td><td><em class="'+d.pill+'">'+esc(d.label)+'</em></td></tr>').join('')+
   '</tbody></table></div><div class="t-sub no-print" style="margin:14px 0 0"><button type="button" class="dark" data-print>Imprimir / Salvar PDF</button><button type="button" id="repCsvBtn">⬇ Exportar CSV</button></div>';
  box.showModal();
- $('repCsvBtn').onclick=()=>C.downloadCsv(C.buildDailyCsv(doDia(),Date.now(),true),'cobertura-sephora-'+dia);
+ $('repCsvBtn').onclick=()=>csvDia();
 }
 
 $('q').oninput=draw;
 $('dia').onchange=()=>{dia=$('dia').value||today();f=-1;draw()};
-$('bCsv').onclick=()=>C.downloadCsv(C.buildDailyCsv(doDia(),Date.now(),true),'cobertura-sephora-'+dia);
+$('bCsv').onclick=()=>csvDia();
 $('bRep').onclick=openReport;
 showApp(Cloud.session());
 setInterval(async()=>{
