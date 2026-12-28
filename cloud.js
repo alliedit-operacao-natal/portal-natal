@@ -383,10 +383,10 @@ date:v.date,hora:v.hora,end:v.end,s:v.s,entrada:v.entrada,saida:v.saida,qrChecki
   auth=read()
   if(!auth)return login()
   try{
-   if(role==='dashboard')reportData=await rpc('dashboard',{})
+   if(role==='dashboard'||role==='onepage')reportData=await rpc(role,{})
    else{try{testes=new Set(await rpc('testes',{}))}catch{}hydrate(await lerGestao())}
   }catch(e){auth=null;return login(e.message)}
-  if(role==='dashboard')action('Voltar à Coordenação',()=>location.href='coordenacao.html')
+  if(role==='dashboard'||role==='onepage')action('Voltar à Coordenação',()=>location.href='coordenacao.html')
   action('Sair',logout)
   if(role==='coordenacao'){
    action('👁 Visualizações',async()=>window.abrirVisualizacoes?.())
@@ -415,7 +415,7 @@ function login(message){
    const signup=e.submitter?.value==='signup'
    const login=await request('/auth/v1/'+(signup?'signup':'token?grant_type=password'),{email:form.querySelector('#cloudEmail').value.trim(),password:form.querySelector('#cloudPass').value})
    if(!login.access_token){msg.textContent='Confira seu e-mail de confirmação antes de entrar.';return}
-   auth=login;if(role==='dashboard')await rpc('dashboard',{});else await admin('ler');localStorage.setItem(sessionKey,JSON.stringify(login));location.reload()
+   auth=login;if(role==='dashboard'||role==='onepage')await rpc(role,{});else await admin('ler');localStorage.setItem(sessionKey,JSON.stringify(login));location.reload()
   }catch(err){auth=null;msg.textContent=err.message}
  }
 }

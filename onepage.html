@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://kkhzmywtuluacnrtkxue.supabase.co; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sephora | One Page da Operação</title>
+<style>
+body{margin:0;background:#f6f5f3;color:#17161a;font:15px/1.55 system-ui,Segoe UI,sans-serif}
+#cloudBar button{cursor:pointer}
+.auth-shell{display:flex;justify-content:center;padding:30px}
+.auth-card{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #e4e1dc;border-radius:12px;padding:24px;max-width:360px;width:100%}
+.auth-card input{display:block;width:100%;box-sizing:border-box;padding:9px;margin-top:4px}
+#op{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+#op h1{font-size:28px;margin:4px 0}
+#op h2{font-size:18px;margin:34px 0 10px;border-bottom:2px solid #b3002d;padding-bottom:4px}
+#op h3{font-size:15px;margin:16px 0 6px}
+#op .k{color:#b3002d;font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+#op .m{color:#66636b;font-size:13px}
+#op a{color:#b3002d}
+#op nav a{margin-right:14px;display:inline-block}
+#op .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:16px}
+#op .card{background:#fff;border:1px solid #e4e1dc;border-radius:10px;padding:14px}
+#op .card b{display:block;font-size:30px;line-height:1.1}
+#op .scroll{overflow-x:auto}
+#op table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+#op td,#op th{border-bottom:1px solid #e4e1dc;padding:7px 9px;text-align:left;vertical-align:top}
+#op th{color:#66636b;font-size:12px;text-transform:uppercase}
+#op .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
+#op .bar{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 34px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+#op .bar i{height:10px;background:#2a78d6;border-radius:0 4px 4px 0;min-width:2px}
+#op .bar b{text-align:right}
+#op ul{padding-left:20px;margin:6px 0}
+@media print{#cloudBar{display:none!important}}
+</style>
+</head>
+<body>
+<div class="app"><main id="op"></main></div>
+
+<script src="core.js?v=27491cf6a69f"></script>
+<script src="cloud.js?v=dc03830b1666"></script>
+<script src="onepage.page.js?v=636265df9589"></script>
+</body>
+</html>
