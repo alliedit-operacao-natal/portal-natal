@@ -6,40 +6,62 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sephora | One Page da Operação</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
 <style>
-body{margin:0;background:#f6f5f3;color:#17161a;font:15px/1.55 system-ui,Segoe UI,sans-serif}
-#cloudBar button{cursor:pointer}
-.auth-shell{display:flex;justify-content:center;padding:30px}
-.auth-card{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #e4e1dc;border-radius:12px;padding:24px;max-width:360px;width:100%}
-.auth-card input{display:block;width:100%;box-sizing:border-box;padding:9px;margin-top:4px}
-#op{max-width:980px;margin:0 auto;padding:28px 20px 60px}
-#op h1{font-size:28px;margin:4px 0}
-#op h2{font-size:18px;margin:34px 0 10px;border-bottom:2px solid #b3002d;padding-bottom:4px}
-#op h3{font-size:15px;margin:16px 0 6px}
-#op .k{color:#b3002d;font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
-#op .m{color:#66636b;font-size:13px}
-#op a{color:#b3002d}
-#op nav a{margin-right:14px;display:inline-block}
-#op .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:16px}
-#op .card{background:#fff;border:1px solid #e4e1dc;border-radius:10px;padding:14px}
-#op .card b{display:block;font-size:30px;line-height:1.1}
-#op .scroll{overflow-x:auto}
-#op table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
-#op td,#op th{border-bottom:1px solid #e4e1dc;padding:7px 9px;text-align:left;vertical-align:top}
-#op th{color:#66636b;font-size:12px;text-transform:uppercase}
-#op .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
-#op .bar{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 34px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
-#op .bar i{height:10px;background:#2a78d6;border-radius:0 4px 4px 0;min-width:2px}
-#op .bar b{text-align:right}
-#op ul{padding-left:20px;margin:6px 0}
-@media print{#cloudBar{display:none!important}}
+nav a{color:var(--muted);font-family:var(--display);font-weight:700;font-size:13px;padding:10px 14px;border-radius:8px;text-decoration:none}
+nav a:hover{background:var(--black);color:var(--white)}
+nav a:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+#op .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+#op .card{position:relative;overflow:hidden;background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;font-size:13px;color:var(--muted)}
+#op .card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--black)}
+#op .card b{display:block;font-family:var(--display);font-weight:800;font-size:34px;line-height:1;margin-bottom:8px;color:var(--black);font-variant-numeric:tabular-nums}
+#op .card:first-child{background:var(--black);color:#D9D9D9}
+#op .card:first-child::before{background:var(--red)}
+#op .card:first-child b{color:var(--white)}
+#op article{margin-bottom:16px;scroll-margin-top:12px}
+#op .corpo{padding:16px 18px}
+#op .corpo>:first-child{margin-top:0}
+#op .corpo>:last-child{margin-bottom:0}
+#op h3{font-family:var(--display);font-weight:700;font-size:14px;color:var(--black);margin:18px 0 8px}
+#op .cols>div>h3:first-child{margin-top:0}
+#op p b{color:var(--black)}
+#op .m{color:var(--muted);font-size:12.5px}
+#op .corpo a{color:var(--black);font-weight:700}
+#op .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+#op table{white-space:normal}
+#op th,#op td{padding:10px 14px;vertical-align:top}
+#op tbody tr:first-child td{border-top:0}
+#op .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+#op .bar{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) 34px;gap:10px;align-items:center;font-size:13px;margin:8px 0}
+#op .bar i{display:block;height:10px;background:var(--black);border-radius:0 4px 4px 0;min-width:2px}
+#op .bar b{font-family:var(--display);text-align:right;color:var(--black);font-variant-numeric:tabular-nums}
+#op ul{padding-left:18px;margin:6px 0}
+#op li{margin:5px 0;line-height:1.55}
+#op li::marker{color:var(--black)}
+@media (max-width:899px){#op .card b{font-size:26px}#op .grid{grid-template-columns:repeat(2,minmax(0,1fr))}#op .cols{grid-template-columns:minmax(0,1fr)}}
+@media print{#cloudBar,.rail,nav{display:none!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}#op .card,#op tr,#op li{break-inside:avoid}}
 </style>
 </head>
 <body>
-<div class="app"><main id="op"></main></div>
+<div class="rail" aria-hidden="true"></div>
+<div class="app">
+<header class="hdr">
+  <div class="logo" aria-label="Sephora">SEPHORA</div>
+  <div class="ttl"><div class="brand-ttl">One Page da Operação</div><p>Resumo executivo · Operação Natal 2026</p></div>
+  <div class="brush" aria-hidden="true"></div>
+</header>
+<nav id="secoes" aria-label="Seções"></nav>
+<main>
+  <div class="sec-head"><small id="sub"></small><h1 id="title"></h1></div>
+  <div id="op"></div>
+</main>
+<footer>Coordenação Allied IT · Governança &amp; Auditoria</footer>
+</div>
 
 <script src="core.js?v=27491cf6a69f"></script>
 <script src="cloud.js?v=dc03830b1666"></script>
-<script src="onepage.page.js?v=636265df9589"></script>
+<script src="onepage.page.js?v=a436c0abc487"></script>
 </body>
 </html>
