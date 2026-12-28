@@ -65,7 +65,8 @@ function fillSelect(el,opts,all){const v=el.value;el.innerHTML='<option value=""
 function setupFilters(){
   const ds=DB.acionamentos.concat(SENSR||[]).map(a=>a.data).filter(Boolean).sort();
   if(!ds.length)ds.push(DB.hoje);
-  const min=ds[0]||DB.hoje,max=ds[ds.length-1]||DB.hoje;
+  // período da operação de Natal: 19 a 24/12
+  const min='2026-12-19',max=DB.hoje>min&&DB.hoje<'2026-12-24'?DB.hoje:'2026-12-24';
   ['fDe','fAte'].forEach(id=>{$(id).min=min;$(id).max=max});
   if(!F.de||F.de<min||F.de>max)F.de=min; if(!F.ate||F.ate>max||F.ate<min)F.ate=max;
   $('fDe').value=F.de;$('fAte').value=F.ate;

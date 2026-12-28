@@ -459,10 +459,13 @@ async function exportarRats(){
 }
 /* ---------- Faltas: loja com técnico cadastrado e sem check-in no dia ---------- */
 const INICIO_OPERACAO='2026-12-19';
+// último dia da operação: depois dele o painel não conta nada novo
+const FIM_OPERACAO='2026-12-24';
+function diaPainel(){return today()>FIM_OPERACAO?FIM_OPERACAO:today()}
 // no próprio dia, só vira falta depois deste horário (São Paulo)
 const HORA_FALTA=12;
 function faltasDoDia(dia){
- if(dia<INICIO_OPERACAO||dia>today())return [];
+ if(dia<INICIO_OPERACAO||dia>diaPainel())return [];
  if(dia===today()&&new Date(Date.now()-10800000).getUTCHours()<HORA_FALTA)return [];
  const testes=Cloud.testes?.()||new Set(),lojas=new Map();
  Cloud.directory().filter(t=>!testes.has(t.id)).forEach(t=>{const l=C.storeLabel(t.store||'')||t.store;if(!l)return;if(!lojas.has(l))lojas.set(l,[]);lojas.get(l).push(t.name)});
@@ -476,7 +479,7 @@ function faltasDoDia(dia){
 }
 function todasAsFaltas(){
  const lista=[];
- for(let d=today();d>=INICIO_OPERACAO;d=new Date(Date.parse(d+'T12:00:00Z')-86400000).toISOString().slice(0,10))lista.push(...faltasDoDia(d));
+ for(let d=diaPainel();d>=INICIO_OPERACAO;d=new Date(Date.parse(d+'T12:00:00Z')-86400000).toISOString().slice(0,10))lista.push(...faltasDoDia(d));
  return lista;
 }
 const MOTIVOS_FALTA=['Atestado médico','Problema de transporte','Troca de técnico','Sem acesso ao portal','Esteve na loja sem fazer check-in','Não compareceu sem aviso','Loja sem atendimento no dia','Outro'];
@@ -600,7 +603,7 @@ function draw(){
 
  if(page===1){
   $('title').textContent='Lista de presença · Lojas com técnico';
-  const dtHoje=today(),dtBr=dtHoje.split('-').reverse().join('/');
+  const dtHoje=diaPainel(),dtBr=dtHoje.split('-').reverse().join('/');
   const byStore=new Map();
   C.directory().filter(t=>!window.Cloud?.testes?.().has(t.id)).forEach(t=>{
    const st=C.storeLabel(t.store||'')||t.store;
@@ -719,7 +722,7 @@ function draw(){
   $('grid').querySelectorAll('[data-exch]').forEach(b=>b.onclick=()=>excluirChamado(+b.dataset.i,b.dataset.exch));
   return;
  }
- const dia=diaFiltro||today();
+ const dia=diaFiltro||diaPainel();
  $('title').textContent=dia===today()?'Operação ao vivo (Coordenação)':'Operação em '+dia.split('-').reverse().join('/')+' (Coordenação)';
  const en=data.map((x,i)=>({x,i,d:C.shiftDiag(x,now)})).filter(({x,d})=>x.date===dia).filter(({x,d})=>!q||norm(x.loja+' '+x.id+' '+x.tecnico+' '+d.label).includes(q));
  const isIn=d=>['active','cp_wait','break','break_over','cp_fail'].includes(d.kind),isLA=d=>['late','absent'].includes(d.kind),isCp=d=>['cp_fail','cp_wait','break_over'].includes(d.kind)||d.fraudCount>0;
@@ -732,7 +735,7 @@ function draw(){
  $('grid').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>sendManualCheckpoint(+b.dataset.cp,false));
  $('grid').querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.det));
  $('grid').querySelectorAll('[data-rat]').forEach(b=>b.onclick=()=>RAT.abrir([data[+b.dataset.rat]],Cloud.directory()));
- $('grid').insertAdjacentHTML('afterbegin','<div style="padding:10px 18px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end"><label for="diaOp" style="margin:0">Data</label><input type="date" id="diaOp" value="'+dia+'" max="'+today()+'" style="width:auto;margin:0">'+(dia!==today()?'<button type="button" class="sd-tool" id="diaHoje">Voltar para hoje</button>':'')+'<button type="button" class="sd-tool" id="btnRatsZip">⬇ Exportar todas as RATs</button></div>');
+ $('grid').insertAdjacentHTML('afterbegin','<div style="padding:10px 18px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end"><label for="diaOp" style="margin:0">Data</label><input type="date" id="diaOp" value="'+dia+'" min="'+INICIO_OPERACAO+'" max="'+diaPainel()+'" style="width:auto;margin:0">'+(dia!==diaPainel()?'<button type="button" class="sd-tool" id="diaHoje">'+(today()>FIM_OPERACAO?'Voltar para o último dia':'Voltar para hoje')+'</button>':'')+'<button type="button" class="sd-tool" id="btnRatsZip">⬇ Exportar todas as RATs</button></div>');
  $('btnRatsZip').onclick=exportarRats;
  $('grid').querySelector('tbody').insertAdjacentHTML('beforeend',faltasVistas.map(x=>'<tr><td><b>'+esc(x.loja)+'</b><small>Sem plantão</small></td><td>'+esc(x.tecnico)+'</td><td>—</td><td style="white-space:normal">'+motivoFalta(x)+'<small>'+situacaoFalta(x)+'</small></td><td><em class="s2">Falta</em></td><td></td><td>'+botaoFalta(x)+'</td></tr>').join(''));
  ligarJustificar($('grid'),faltasVistas,null);
@@ -740,14 +743,14 @@ function draw(){
  $('diaOp').parentElement.insertAdjacentHTML('afterbegin','<button type="button" class="sd-tool" id="btnFaltas" style="margin-right:auto">Faltas na operação ('+todasAsFaltas().length+')</button>');
  $('btnFaltas').onclick=abrirFaltas;
  if(!rows.length&&!faltasVistas.length)$('grid').insertAdjacentHTML('beforeend','<p style="padding:24px;text-align:center">Nenhum plantão nesta data.</p>');
- $('diaOp').onchange=e=>{const v=e.target.value;diaFiltro=v===today()?'':v;f=-1;e.target.blur();draw()};
+ $('diaOp').onchange=e=>{const v=e.target.value;diaFiltro=v===diaPainel()||v<INICIO_OPERACAO||v>diaPainel()?'':v;f=-1;e.target.blur();draw()};
  if($('diaHoje'))$('diaHoje').onclick=()=>{diaFiltro='';f=-1;draw()};
 }
 
 $('sdRand').onclick=dispatchRandom;$('sdAll').onclick=dispatchAll;
 $('add').onclick=()=>staffForm();
 $('sdCsv').onclick=()=>{const fn=C.downloadCsv(C.buildDailyCsv(data,Date.now(),false),'fechamento-coordenacao');sdNotice='Exportado '+fn;draw()};
-$('sdRep').onclick=openReport;$('sdRats').onclick=()=>RAT.abrir(data.filter(x=>x.date===(diaFiltro||today())),Cloud.directory());$('q').oninput=draw;
+$('sdRep').onclick=openReport;$('sdRats').onclick=()=>RAT.abrir(data.filter(x=>x.date===(diaFiltro||diaPainel())),Cloud.directory());$('q').oninput=draw;
 showApp(Cloud.session());
 setInterval(async()=>{
  if(box.open||document.activeElement?.matches('input,textarea,select'))return;
