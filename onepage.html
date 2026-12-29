@@ -1,33 +1,40 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://kkhzmywtuluacnrtkxue.supabase.co; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sephora | One Page da Operação</title>
+<title>Sephora | Operation One-Page</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="shared.css">
 <style>
 /* Uma tela so no computador: sem barra de rolagem */
-#op{font-size:13.5px}
-#op article{margin-bottom:10px}
-#op article>.line{padding:9px 16px}
-#op h2{font-size:15px}
-#op .line small{font-size:12.5px}
-#op .corpo{padding:12px 16px}
-#op .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;color:var(--muted);font-size:13px;line-height:1.3}
-#op .nums b{display:block;font-family:var(--display);font-weight:800;font-size:34px;line-height:1.1;color:var(--black);font-variant-numeric:tabular-nums}
+#op{font-size:13px}
+#op article{margin-bottom:8px}
+#op article>.line{padding:6px 16px}
+#op h2{font-size:14.5px}
+#op .line small{font-size:12px;margin-left:auto}
+#op .corpo{padding:9px 16px}
+#op .nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+#op .nums>div{border-left:3px solid var(--line);padding-left:10px;line-height:1.3}
+#op .nums .pt{border-color:var(--red)}
+#op .nums b{display:block;font-family:var(--display);font-weight:800;font-size:28px;line-height:1.1;color:var(--black);font-variant-numeric:tabular-nums}
+#op .nums strong{display:block;font-size:12.5px;color:var(--black)}
+#op .nums small{font-size:11.5px}
+#op .n td:first-child{white-space:nowrap}
+#op .tabs{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px 28px}
 #op .m{color:var(--muted)}
 #op .scroll{overflow-x:auto}
-#op table{white-space:normal;font-size:13px}
-#op th,#op td{padding:6px 8px;line-height:1.35}
+#op table{white-space:normal;font-size:12.5px}
+#op th,#op td{padding:3px 8px;line-height:1.35}
 #op th{font-size:10.5px;border-bottom-width:1px}
-#op td b{color:var(--black);font-weight:700}
-@media (min-width:900px){.hdr{padding-top:7px;padding-bottom:7px}main{padding:10px 0 0}.app{padding-bottom:0;min-height:0}#cloudBar{padding:4px 10px!important}#cloudBar button{min-height:30px;padding-top:3px;padding-bottom:3px}}
-@media (min-width:900px) and (max-height:640px){#op article{margin-bottom:6px}#op article>.line{padding:4px 14px}#op .corpo{padding:6px 14px}#op .nums b{font-size:26px}#op th,#op td{padding:2px 8px}main{padding-top:6px}}
-@media (max-width:899px){#op table{min-width:620px}#op .nums{gap:10px;font-size:12px}#op .nums b{font-size:28px}}
+#op td b,#op .f td{color:var(--black);font-weight:700}
+#op .n td:not(:first-child),#op .n th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+@media (min-width:900px){.hdr{padding-top:7px;padding-bottom:7px}main{padding:8px 0 0}.app{padding-bottom:0;min-height:0}#cloudBar{padding:4px 10px!important}#cloudBar button{min-height:30px;padding-top:3px;padding-bottom:3px}}
+@media (min-width:900px) and (max-height:665px){#op article{margin-bottom:5px}#op article>.line{padding:3px 14px}#op .corpo{padding:5px 14px}#op .nums b{font-size:22px}#op table{font-size:12px}#op th,#op td{padding:1px 8px;line-height:1.3}main{padding-top:5px}.hdr{padding-top:3px;padding-bottom:3px}.ttl .brand-ttl{font-size:18px}.ttl p{font-size:12px;margin:0}}
+@media (max-width:899px){#op .t{min-width:620px}#op .nums{grid-template-columns:repeat(2,minmax(0,1fr))}#op .tabs{grid-template-columns:minmax(0,1fr)}#op .tabs .n{min-width:0}#op .tabs .scroll th,#op .tabs .scroll td{padding:3px 4px}}
 </style>
 </head>
 <body>
@@ -35,7 +42,7 @@
 <div class="app">
 <header class="hdr">
   <div class="logo" aria-label="Sephora">SEPHORA</div>
-  <div class="ttl"><div class="brand-ttl">One Page da Operação Natal 2026</div><p>Resumo executivo · 19 a 24/12/2026 · Allied IT · Sephora · Engemon</p></div>
+  <div class="ttl"><div class="brand-ttl">Christmas Operation 2026 One-Page</div><p>Executive summary · December 19–24, 2026 · Allied IT · Sephora · Engemon</p></div>
   <div class="brush" aria-hidden="true"></div>
 </header>
 <main>
@@ -44,7 +51,7 @@
 </div>
 
 <script src="core.js?v=27491cf6a69f"></script>
-<script src="cloud.js?v=dc03830b1666"></script>
-<script src="onepage.page.js?v=3f7b5f4d743a"></script>
+<script src="cloud.js?v=46ec07a3631b"></script>
+<script src="onepage.page.js?v=7c3c6458ea85"></script>
 </body>
 </html>

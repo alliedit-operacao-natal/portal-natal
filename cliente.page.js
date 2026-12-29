@@ -28,8 +28,8 @@ function showApp(sess){
 function draw(){
  const sess=Cloud.session();
  const now=Date.now();
- $('tabs').innerHTML=['Cobertura das Lojas','Chamados nas Lojas','Histórico de técnicos','Dashboard'].map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+'</button>').join('');
- $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(+b.dataset.pg===3){location.href='dashboard.html'+(/[?&]previa/.test(location.search)?'?previa=1':'?cliente=1'+location.hash);return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
+ $('tabs').innerHTML=['Cobertura das Lojas','Chamados nas Lojas','Histórico de técnicos','Dashboard','One-Page'].map((t,i)=>'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+'</button>').join('');
+ $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(+b.dataset.pg>2){location.href=(+b.dataset.pg===3?'dashboard':'onepage')+'.html'+(/[?&]previa/.test(location.search)?'?previa=1':'?cliente=1'+location.hash);return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
  const q=norm($('q').value);
  $('bRep').hidden=$('bCsv').hidden=page===2;
  $('diaBox').style.display=page===0?'flex':'none';$('dia').value=dia;

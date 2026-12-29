@@ -6,7 +6,7 @@ const uuidRe=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 let reportData=null
 // ?previa: a Coordenacao ve os outros acessos sem gravar nada
 const previa=typeof location!=='undefined'&&/[?&]previa(=|&|$)/.test(location.search||'')
-function somenteLeitura(fn,args){return previa&&!['delta','testes','versao','dashboard'].includes(fn)&&!(fn==='admin'&&args?.acao==='ler')}
+function somenteLeitura(fn,args){return previa&&!['delta','testes','versao','dashboard','onepage'].includes(fn)&&!(fn==='admin'&&args?.acao==='ler')}
 let testes=new Set()
 const INTERVALO_MINIMO=60000,INTERVALO_OCULTO=120000,INTERVALO_SEGURANCA=300000
 let ultimaCarga=0,ultimaMarca=null,semVersao=false
@@ -292,19 +292,19 @@ function techLoginScreen(render,message){
   finally{btn.disabled=false}
  }
 }
-async function start(profile,render){
+async function start(profile,render,tela='dashboard'){
  role=profile
  const panel=document.querySelector('.app')
  panel.hidden=true
  document.body.insertAdjacentHTML('afterbegin','<div id="cloudBar" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;padding:10px;background:white;font-size:13px"><strong id="syncState" role="status">'+(profile==='tecnico'||profile==='cliente'||profile==='painel_cliente'?'Conectando…':'Conectando ao Supabase…')+'</strong></div>')
  try{
  if(role==='painel_cliente'){
-  // Dashboard aberto pelo Portal do Cliente: usa a mesma sessao do link
-  if(previa){auth=read();if(!auth)throw Error('Entre na Coordenação antes de abrir a visualização.');reportData=semTexto(await rpc('dashboard',{}))}
+  // Dashboard ou One Page abertos pelo Portal do Cliente: usam a mesma sessao do link
+  if(previa){auth=read();if(!auth)throw Error('Entre na Coordenação antes de abrir a visualização.');const r=await rpc(tela,{});reportData=tela==='onepage'?r:semTexto(r)}
   else{
    const s=readSession(clientKey)
    if(!s?.sessao){location.replace('cliente.html'+location.hash);return}
-   try{reportData=await rpc('cliente_dashboard',{chave:s.chave,sessao:s.sessao})}
+   try{reportData=await rpc('cliente_'+tela,{chave:s.chave,sessao:s.sessao})}
    catch(e){if(/Sess|link/i.test(e.message)){writeSession(clientKey,null);location.replace('cliente.html#'+s.chave);return}throw e}
    clientAuth=s
   }

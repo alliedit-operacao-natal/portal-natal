@@ -2,7 +2,7 @@
 Cloud.start('coordenacao',function(){
 "use strict";
 const Auth=window.AuthGate,C=window.SephoraCore,{$,esc,norm,digits,phoneFmt,cpfFmt,fmtHm,today,key}=C;
-const ROLE='coordenacao',PAGES=['Operação ao vivo','Lista de presença','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Histórico de técnicos','Dashboard','One Page'];
+const ROLE='coordenacao',PAGES=['Operação ao vivo','Lista de presença','Alertas','Chamados das lojas','Técnicos','Pontos de validação','Histórico de técnicos','Dashboard','One-Page'];
 const box=$('box'),closeBtn='<button style="float:right" data-close-dialog>Fechar</button>';
 let data=[],snapshot='',page=0,f=-1,sdNotice='',diaFiltro='';// vazio = dia de hoje, inclusive após a virada da meia-noite
 
@@ -595,7 +595,7 @@ function draw(){
  const now=Date.now(),q=norm($('q').value);
  $('tabs').innerHTML=PAGES.map((t,i)=>t==='Alertas'?'':'<button class="'+(page===i?'on':'')+'" data-pg="'+i+'">'+t+'</button>'+(t==='Chamados das lojas'?'<button type="button" id="btnZap">Comparativo de solicitações</button>':'')).join('');
  $('btnZap').onclick=abrirZap;
- $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(PAGES[+b.dataset.pg]==='Dashboard'){location.href='dashboard.html';return}if(PAGES[+b.dataset.pg]==='One Page'){location.href='onepage.html';return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
+ $('tabs').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(PAGES[+b.dataset.pg]==='Dashboard'){location.href='dashboard.html';return}if(PAGES[+b.dataset.pg]==='One-Page'){location.href='onepage.html';return}page=+b.dataset.pg;f=-1;$('q').value='';draw()});
  $('sdRats').hidden=page!==0;$('sdRand').hidden=true;$('sdAll').hidden=true;$('sdCsv').hidden=page===1||page>3;$('sdRep').hidden=page===1||page>3;$('add').hidden=page!==4;
  $('cards').className=page===0?'quatro':'';
  $('sdBanner').hidden=!sdNotice;
