@@ -1182,6 +1182,13 @@ in progress¦em andamento
 Support activity for the period¦Atendimentos do período
 December 19–24, 2026 · stores with a technician¦19 a 24 de dezembro de 2026 · lojas com técnico
 By day¦Por dia
+Portal Natal vs SEPHORA - NATAL queue¦Portal Natal x fila SEPHORA - NATAL
+These are the same tickets in both places, so they are not added together.¦São os mesmos chamados nos dois lugares, por isso não se somam.
+The technician opens the ticket in Portal Natal and it is registered in the SEPHORA - NATAL queue in Sensr.¦O técnico abre o chamado no Portal Natal e ele é registrado na fila SEPHORA - NATAL do Sensr.
+202 of the 210 (96%) were registered in the queue; the other 8 count as closed.¦202 dos 210 (96%) foram registrados na fila; os outros 8 contam como fechados.
+Opened in Portal Natal¦Abertos no Portal Natal
+% in queue¦% na fila
+In the SEPHORA - NATAL queue¦Na fila SEPHORA - NATAL
 · in SEPHORA - NATAL queue¦· na fila SEPHORA - NATAL
 Total tickets¦Total de chamados
 Top stores by tickets (portal)¦Lojas com mais chamados (portal)
