@@ -1184,6 +1184,41 @@ Christmas Operation 2026 One-Page¦One-Page Operação Natal 2026
 Executive summary · December 19–24, 2026 · Allied IT · Sephora · Engemon¦Resumo executivo · 19 a 24 de dezembro de 2026 · Allied IT · Sephora · Engemon
 The One-Page has not been loaded into the database yet.¦A One-Page ainda não foi carregada no banco.
 Summary¦Resumo
+Tickets registered in Sensr · stores with vs without an on-site technician¦Chamados registrados no Sensr · lojas com técnico x sem técnico in loco
+tickets with a technician¦chamados com técnico
+tickets without a technician¦chamados sem técnico
+21 stores · 9.6 per store¦21 lojas · 9,6 por loja
+28 stores · 2.0 per store¦28 lojas · 2,0 por loja
+resolved with a technician¦resolvidos com técnico
+resolved without a technician¦resolvidos sem técnico
+198 of 202 tickets¦198 dos 202 chamados
+48 of 56 tickets¦48 dos 56 chamados
+4 with a technician · 8 without¦4 com técnico · 8 sem técnico
+202 tickets¦202 chamados
+56 tickets¦56 chamados
+Tickets registered in Sensr per store¦Chamados registrados no Sensr por loja
+With a technician¦Com técnico
+Without a technician¦Sem técnico
+Preventive¦Preventiva
+Password reset¦Reset de senha
+Account unlock¦Desbloqueio
+Top categories¦Principais categorias
+With vs without an on-site technician¦Com técnico x sem técnico in loco
+Stores with a technician¦Lojas com técnico
+Most tickets:¦Mais abriu:
+Fewest tickets:¦Menos abriu:
+1 ticket¦1 chamado
+0 tickets¦0 chamados
+25 tickets¦25 chamados
+6 tickets¦6 chamados
+Most requested category¦Categoria mais acionada
+74 tickets · 29%¦74 chamados · 29%
+69 with a technician · 5 without¦69 com técnico · 5 sem técnico
+Incidents¦Incidentes
+Requests¦Requisições
+180 with a technician · 39 without¦180 com técnico · 39 sem técnico
+22 with a technician · 17 without¦22 com técnico · 17 sem técnico
+Stores without a technician¦Lojas sem técnico
 Portal x Sensr · stores with a technician · excludes rejected, cancelled and test tickets¦Portal x Sensr · lojas com técnico · sem rejeitados, cancelados e testes
 opened in the portal¦abertos no portal
 logged by technicians¦registrados pelos técnicos
