@@ -370,6 +370,10 @@ Exportar todas as RATs¦Export all service reports
 Preparando…¦Preparing…
 Deixe esta janela aberta até o arquivo ser baixado. Fechar cancela. As RATs contêm CPF: guarde o arquivo em local restrito.¦Keep this window open until the file is downloaded. Closing cancels. The service reports contain CPF numbers: keep the file in a restricted place.
 Gerando¦Generating
+Gerando…¦Generating…
+Exportar PDF¦Export PDF
+Exportar imagem¦Export image
+Não foi possível gerar o arquivo. Tente de novo.¦Could not generate the file. Try again.
 RATs, uma pasta por dia.¦service reports, one folder per day.
 Ficaram de fora¦Left out:
 plantões sem check-out.¦shifts without check-out.
