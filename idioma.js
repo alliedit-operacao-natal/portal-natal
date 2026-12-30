@@ -638,6 +638,8 @@ segue todos os filtros¦follows all filters
 do total geral¦of the grand total
 média de¦average of
 com atendimento¦with support cases
+com chamado¦with tickets
+Nenhum chamado desta loja no período.¦No tickets for this store in the period.
 clique numa loja para ver os detalhes¦click a store for details
 =UF¦State
 Fila NATAL¦NATAL queue
@@ -732,6 +734,20 @@ do portal¦of the portal
 Portal · com chamado na fila SEPHORA - NATAL¦Portal · with a ticket in SEPHORA - NATAL queue
 sem chamado no Sensr¦without a ticket in Sensr
 direto, sem passar pelo portal¦directly, not from the portal
+Chamados por Dia¦Tickets per Day
+somente lojas com técnico em loja¦only stores with an on-site technician
+Portal de Natal x Fila SEPHORA - NATAL¦Christmas Portal x SEPHORA - NATAL queue
+Chamados no Portal de Natal¦Tickets in the Christmas Portal
+formalizados pelos técnicos nas lojas¦submitted by technicians in the stores
+registrados automaticamente pelo portal¦registered automatically by the portal
+% na fila¦% in queue
+O técnico formaliza o chamado no Portal de Natal e o portal registra automaticamente na fila SEPHORA - NATAL.¦The technician submits the ticket in the Christmas Portal, and the portal automatically registers it in the SEPHORA - NATAL queue.
+Eficiência do Portal Natal x ITSM Sensr¦Christmas Portal vs ITSM Sensr Efficiency
+registros por dia¦registrations per day
+Eficiência de registro em tempo real:¦Real-time registration efficiency:
+dos chamados que os técnicos abriram no Portal Natal,¦of the tickets opened by technicians in the Christmas Portal,
+foram registrados automaticamente na fila SEPHORA - NATAL do ITSM Sensr.¦were automatically registered in the SEPHORA - NATAL queue in ITSM Sensr.
+Eficiência de registro¦Registration efficiency
 somente lojas com técnico em loja · clique para ver¦only stores with an on-site technician · click to view
 Abertos direto no Sensr · lojas com técnico¦Opened directly in Sensr · stores with a technician
 Resolvidos · lojas com técnico¦Resolved · stores with a technician
@@ -1176,6 +1192,8 @@ in SEPHORA - NATAL queue¦na fila SEPHORA - NATAL
 opened in Sensr¦abertos no Sensr
 directly, not from the portal¦direto, sem passar pelo portal
 resolved¦resolvidos
+94% of all 284 tickets¦94% dos 284 chamados
+6% of all 284 tickets¦6% dos 284 chamados
 93% of all 284 tickets¦93% dos 284 chamados
 in progress¦em andamento
 7% of all 284 tickets¦7% dos 284 chamados
