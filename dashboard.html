@@ -274,7 +274,7 @@ table.det td.n{text-align:right;font-variant-numeric:tabular-nums}
 .ovt .kpi .ml b{color:var(--black);font-variant-numeric:tabular-nums}
 .ovt .dup{display:flex;gap:40px;align-items:flex-end;margin-top:auto;padding-top:6px}.ovt .dup>div{display:flex;flex-direction:column}.ovt .dup small{font-size:13px;color:var(--muted);font-weight:500}
 .pxs{margin-bottom:14px}.pxg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:center}
-.pxb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pxb{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.pxb button{grid-column:span 2}.pxb button:nth-child(n+4){grid-column:span 3}
 .pxb button{text-align:left;font:inherit;color:inherit;background:#FAFAFA;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .pxb button:hover,.pxb button:focus-visible{border-color:var(--black);outline:none}
 .pxb small{font-size:12px;font-weight:600}.pxb b{font-family:var(--display);font-weight:800;font-size:28px;line-height:1.1}.pxb span{font-size:11.5px;color:var(--muted)}
@@ -282,7 +282,7 @@ table.det td.n{text-align:right;font-variant-numeric:tabular-nums}
 .pxt th{text-align:left;font-size:11px;color:var(--muted);padding:6px;border-bottom:2px solid var(--line)}.pxt td{padding:7px 6px;border-bottom:1px solid var(--line)}
 .pxt .n{text-align:right;font-variant-numeric:tabular-nums}.pxt .tt{font-weight:800}.pxt tr.sb td:first-child{padding-left:18px;color:var(--muted)}.pxt tr.ft td{font-weight:700;border-bottom:0;background:#FAFAFA}
 @media (max-width:1100px){.pxg{grid-template-columns:1fr}}
-@media (max-width:640px){.pxb{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.pxb{grid-template-columns:1fr 1fr}.pxb button,.pxb button:nth-child(n+4){grid-column:auto}.pxb button:first-child{grid-column:1/-1}}
 .ovw{overflow-x:auto}
 table.ov{width:100%;border-collapse:collapse;font-size:13px;min-width:980px}
 table.ov th{text-align:left;font-weight:700;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:8px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
@@ -518,9 +518,9 @@ table.ov tr.sl td{color:var(--muted)}
 <div id="modal"></div>
 
 
-<script src="idioma.js?v=33ef8c34227f"></script>
+<script src="idioma.js?v=bbd84453418c"></script>
 <script src="core.js?v=27491cf6a69f"></script>
 <script src="cloud.js?v=46ec07a3631b"></script>
 <script src="html2canvas.min.js?v=e270ae037883"></script>
-<script src="dashboard.page.js?v=41bc4c8362d6"></script>
+<script src="dashboard.page.js?v=204c2c07ccfe"></script>
 </body></html>

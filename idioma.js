@@ -732,6 +732,10 @@ do portal¦of the portal
 Portal · com chamado na fila SEPHORA - NATAL¦Portal · with a ticket in SEPHORA - NATAL queue
 sem chamado no Sensr¦without a ticket in Sensr
 direto, sem passar pelo portal¦directly, not from the portal
+somente lojas com técnico em loja · clique para ver¦only stores with an on-site technician · click to view
+Abertos direto no Sensr · lojas com técnico¦Opened directly in Sensr · stores with a technician
+Resolvidos · lojas com técnico¦Resolved · stores with a technician
+Em andamento · lojas com técnico¦In progress · stores with a technician
 Portal x Sensr · Fila SEPHORA - NATAL¦Portal x Sensr · SEPHORA - NATAL queue
 chamado do portal que virou chamado no Sensr não entra em Abertos no Sensr · clique para ver¦portal tickets that became Sensr tickets are not counted in Opened in Sensr · click to view
 =Por dia¦By day
@@ -1164,27 +1168,25 @@ Christmas Operation 2026 One-Page¦One-Page Operação Natal 2026
 Executive summary · December 19–24, 2026 · Allied IT · Sephora · Engemon¦Resumo executivo · 19 a 24 de dezembro de 2026 · Allied IT · Sephora · Engemon
 The One-Page has not been loaded into the database yet.¦A One-Page ainda não foi carregada no banco.
 Summary¦Resumo
-Portal x Sensr · excludes rejected, cancelled and test tickets¦Portal x Sensr · sem rejeitados, cancelados e testes
+Portal x Sensr · stores with a technician · excludes rejected, cancelled and test tickets¦Portal x Sensr · lojas com técnico · sem rejeitados, cancelados e testes
 opened in the portal¦abertos no portal
 logged by technicians¦registrados pelos técnicos
 in SEPHORA - NATAL queue¦na fila SEPHORA - NATAL
 96% of portal tickets¦96% dos chamados do portal
-only in the portal¦somente no portal
-without a ticket in Sensr¦sem chamado no Sensr
 opened in Sensr¦abertos no Sensr
 directly, not from the portal¦direto, sem passar pelo portal
 resolved¦resolvidos
-92% of all 338 tickets¦92% dos 338 chamados
+93% of all 284 tickets¦93% dos 284 chamados
 in progress¦em andamento
-8% of all 338 tickets¦8% dos 338 chamados
+7% of all 284 tickets¦7% dos 284 chamados
 Support activity for the period¦Atendimentos do período
-December 19–24, 2026¦19 a 24 de dezembro de 2026
+December 19–24, 2026 · stores with a technician¦19 a 24 de dezembro de 2026 · lojas com técnico
 By day¦Por dia
 · in SEPHORA - NATAL queue¦· na fila SEPHORA - NATAL
-· only in the portal¦· somente no portal
+Total tickets¦Total de chamados
 Top stores by tickets (portal)¦Lojas com mais chamados (portal)
 Qty.¦Qtd.
-Top categories (all tickets)¦Principais categorias (todos)
+Top categories (all stores)¦Categorias (todas as lojas)
 POS¦PDV
 Open cash register¦Caixa aberto
 Mobile POS¦PDV Mobile

@@ -127,8 +127,8 @@ function render(){
     return '<span class="var '+cls+'">'+(d>0?'▲ +':d<0?'▼ ':'')+d.toLocaleString('pt-BR',{maximumFractionDigits:1})+' p.p.<small>vs. período anterior</small></span>';
   };
   const prevRes=prev&&prev.length?prev.filter(r=>isRes(r.status)).length/prev.length*100:null;
-  $('kTot').innerHTML='<div class="top">'+icon('headset')+'<span>Abertos no Portal</span></div><div class="row"><span class="big">'+nf.format(total)+'</span>'+varHtml(total,prev?prev.length:null,true)+'</div><span class="sub">'+nf.format(rows.filter(isNat).length)+' na fila SEPHORA - NATAL · '+nf.format(rows.filter(r=>!isNat(r)).length)+' somente no portal</span>';
-  $('kRes').innerHTML='<div class="top">'+icon('check')+'<span>Resolvidos</span></div><div class="row"><span class="big">'+pct(res,rows.filter(isNat).length)+'</span>'+(prevRes==null?ppHtml(0,null):ppHtml(total?res/total*100:0,prevRes))+'</div><span class="sub">'+nf.format(res)+' dos '+nf.format(rows.filter(isNat).length)+' com chamado no Sensr · '+rows.filter(isAnd).length+' em andamento</span>';
+  $('kTot').innerHTML='<div class="top">'+icon('headset')+'<span>Abertos no Portal</span></div><div class="row"><span class="big">'+nf.format(total)+'</span>'+varHtml(total,prev?prev.length:null,true)+'</div><span class="sub">'+nf.format(rows.filter(isNat).length)+' na fila SEPHORA - NATAL</span>';
+  $('kRes').innerHTML='<div class="top">'+icon('check')+'<span>Resolvidos</span></div><div class="row"><span class="big">'+pct(res,total)+'</span>'+(prevRes==null?ppHtml(0,null):ppHtml(total?res/total*100:0,prevRes))+'</div><span class="sub">'+nf.format(res)+' dos '+nf.format(total)+' chamados · '+rows.filter(isAnd).length+' em andamento</span>';
   $('kLoj').innerHTML='<div class="top">'+icon('store')+'<span>Lojas que Acionaram</span></div><div class="row"><span class="big">'+comAc.size+'<span style="font-size:22px;color:var(--muted)"> / '+ativas.length+'</span></span><span class="var neutral" style="color:var(--black)">'+pct(comAc.size,ativas.length)+'<small>das lojas ativas</small></span></div><span class="sub">Lojas ativas no filtro atual</span>';
   const escR=rows.filter(r=>/^escalad/i.test(r.st0||''));const escD=count(escR,r=>(r.st0||'').replace(/^escalado\s*(para\s*)?/i,'').trim()||'Sem destino');
   $('kEsc').innerHTML='<div class="top">'+icon('escal')+'<span>Escalonamentos</span></div><div class="row"><span class="big">'+pct(escR.length,total)+'</span></div><span class="sub">'+nf.format(escR.length)+' de '+nf.format(total)+' escalonados'+(escD.length?' · '+esc(escD.slice(0,2).map(d=>d[0]+' '+d[1]).join(', '))+(escD.length>2?'…':''):'')+'</span>';
@@ -292,7 +292,7 @@ function renderOverall(){
     (OV_SEG!=='com'?tbl('sem','Lojas sem Técnico',seg.sem,true,semExtra):'');
   /* resumo executivo */
   {const rz=$('resumo');if(rz){
-    const S=G_SN||{tot:0,res:0,esc:0},W=G_WA;const T=W.tot+S.tot,TS=W.nat+S.tot,RS=W.res+S.res,ES=W.esc+S.esc;
+    const S=G_SN||{tot:0,res:0,esc:0},W=G_WA;const T=W.tot+S.tot,TS=T,RS=W.res+S.res,ES=W.esc+S.esc;
     const SN=O_SN||[],awR=SN.filter(c=>c.aberto),okR=SN.filter(c=>c.ok),antR=SN.filter(c=>!c.aberto),abR=awR.filter(c=>!c.ok);const salR=okR.length-awR.length;
     const lojAt=L.filter(x=>x.t>0).length,lojTot=L.length;
     const DSx=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
@@ -313,7 +313,7 @@ function renderOverall(){
     const DST=[],ATN=[];
     if(awR.length||okR.length)DST.push('<li'+lk(()=>openSensr('Sensr · chamados resolvidos',okR))+'><b>'+okR.length+' chamados resolvidos</b> dos '+awR.length+' abertos direto no Sensr'+(salR>=0?': saldo positivo de <b>'+salR+'</b>, com '+antR.length+' pendências anteriores à semana resolvidas.':'.')+'</li>');
     if(QC.n&&QS.n)DST.push('<li'+lk(()=>openMix('Com técnico · resolvidos no mesmo dia',QC.sd.w,QC.sd.s))+'>Lojas com técnico vinculado resolveram <b>'+f1c(qp(QC,'sd'))+'% no mesmo dia</b>, '+f1c(Math.abs(dSD))+' p.p. '+(dSD>=0?'acima':'abaixo')+' das lojas sem técnico ('+f1c(qp(QS,'sd'))+'%).</li>');
-    DST.push('<li>'+'<b>'+pct(RS,TS)+' de resolução</b>: '+nf.format(RS)+' dos '+nf.format(TS)+' chamados no Sensr.</li>');
+    DST.push('<li>'+'<b>'+pct(RS,TS)+' de resolução</b>: '+nf.format(RS)+' dos '+nf.format(TS)+' chamados.</li>');
     if(seg.com.length)DST.push('<li><b>'+tecAt+' de '+seg.com.length+' lojas com técnico</b> acionaram o suporte; '+lojAt+' de '+lojTot+' lojas tiveram atendimento no período.</li>');
     if(abR.length)ATN.push('<li'+lk(()=>openSensr('Sensr · seguem em andamento',abR))+'><b>'+abR.length+' chamados abertos no Sensr seguem em andamento</b>: '+(abSt.length>3?abSt.slice(0,3).map(x=>x[1]+' '+x[0].toLowerCase()).join(', ')+' e outros status':lst(abSt))+'.</li>');
     if(ES)ATN.push('<li'+lk(()=>openGeral('esc'))+'><b>'+ES+' escalonamentos ('+pct(ES,T)+')</b>, concentrados em '+escD.slice(0,3).map(x=>x[0]+' ('+x[1]+')').join(', ')+'.</li>');
@@ -349,7 +349,7 @@ function updGeral(){
   const f1=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
   const mw=W.dias?W.tot/W.dias:0,ms=(G_SN&&S.dias)?S.tot/S.dias:0;
   const med=()=>'<div class="gc" data-g="med" role="button" tabindex="0" title="Clique para ver por dia"><div class="k">Média por dia</div><div class="v">'+f1(mw+ms)+'<small>atendimentos</small></div><div class="d">'+f1(mw)+' portal · '+(G_SN?f1(ms):'—')+' Sensr</div></div>';
-  const base=W.nat+S.tot;const m=(k,lb,cls,show)=>'<div class="gc" data-g="'+k+'" role="button" tabindex="0" title="Clique para ver os atendimentos"><div class="k">'+lb+'</div><div class="v'+(cls?' '+cls:'')+'">'+nf.format(t(k))+(show?'<small>'+pct(t(k),k==='res'||k==='and'?base:tot)+'</small>':'')+'</div><div class="d">'+nf.format(W[k])+' portal · '+(G_SN?nf.format(S[k]):'—')+' Sensr</div></div>';
+  const m=(k,lb,cls,show)=>'<div class="gc" data-g="'+k+'" role="button" tabindex="0" title="Clique para ver os atendimentos"><div class="k">'+lb+'</div><div class="v'+(cls?' '+cls:'')+'">'+nf.format(t(k))+(show?'<small>'+pct(t(k),tot)+'</small>':'')+'</div><div class="d">'+nf.format(W[k])+' portal · '+(G_SN?nf.format(S[k]):'—')+' Sensr</div></div>';
   el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg><div><div class="gk">Total Geral de Atendimentos</div><div class="gv gc" data-g="tot" role="button" tabindex="0" title="Clique para ver todos os atendimentos">'+nf.format(tot)+'</div></div>'+
    '<div class="gm">'+m('res','Resolvidos','ok',true)+m('and','Em andamento','es',true)+m('esc','Escalonados','',true)+m('inc','Incidentes','',true)+m('req','Requisições','',true)+med()+'</div>'+
    '<div class="gp"><span class="gc" data-g="wa" role="button" tabindex="0"><b>'+nf.format(W.tot)+'</b>abertos no portal</span><span class="gc" data-g="sn" role="button" tabindex="0"><b>'+(G_SN?nf.format(S.tot):'—')+'</b>abertos no Sensr</span></div>'+(G_SN?'':'<div class="gn">Dados do Sensr não carregados: o total mostra só o portal de Natal.</div>');
@@ -359,20 +359,20 @@ function updGeral(){
 /* ---------- Portal x Sensr: mesma contagem da One-Page ---------- */
 function renderPxs(){
   const el=$('vPxs');if(!el)return;
-  const W=O_WA||[],S=(O_SN||[]).filter(c=>c.aberto),nat=W.filter(isNat),so=W.filter(r=>!isNat(r));
-  const okW=W.filter(r=>isRes(r.status)),okS=S.filter(c=>c.ok),anW=W.filter(isAnd),anS=S.filter(c=>!c.ok),base=nat.length+S.length;
+  const tec=new Set(DB.lojas.filter(l=>l.coberta).map(l=>l.codigo));
+  const W=(O_WA||[]).filter(r=>tec.has(r.loja)),S=(O_SN||[]).filter(c=>c.aberto&&tec.has(c.loja)),nat=W.filter(isNat);
+  const okW=W.filter(r=>isRes(r.status)),okS=S.filter(c=>c.ok),anW=W.filter(isAnd),anS=S.filter(c=>!c.ok),base=W.length+S.length;
   const B=[['Abertos no portal',W.length,'pelos técnicos nas lojas',()=>openRows('Abertos no portal',W)],
     ['Fila SEPHORA - NATAL',nat.length,pct(nat.length,W.length,0)+' dos '+W.length+' do portal',()=>openRows('Portal · com chamado na fila SEPHORA - NATAL',nat)],
-    ['Somente no portal',so.length,'sem chamado no Sensr',()=>openRows('Somente no portal',so)],
-    ['Abertos no Sensr',S.length,'direto, sem passar pelo portal',()=>openSensr('Abertos direto no Sensr',S)],
-    ['Resolvidos',okW.length+okS.length,pct(okW.length+okS.length,base,0)+' dos '+base+' no Sensr',()=>openMix('Resolvidos',okW,okS)],
-    ['Em andamento',anW.length+anS.length,pct(anW.length+anS.length,base,0)+' dos '+base+' no Sensr',()=>openMix('Em andamento',anW,anS)]];
+    ['Abertos no Sensr',S.length,'direto, sem passar pelo portal',()=>openSensr('Abertos direto no Sensr · lojas com técnico',S)],
+    ['Resolvidos',okW.length+okS.length,pct(okW.length+okS.length,base,0)+' dos '+base+' chamados',()=>openMix('Resolvidos · lojas com técnico',okW,okS)],
+    ['Em andamento',anW.length+anS.length,pct(anW.length+anS.length,base,0)+' dos '+base+' chamados',()=>openMix('Em andamento · lojas com técnico',anW,anS)]];
   const D=[];for(let d=F.de;d&&d<=F.ate;d=addDays(d,1))D.push(d);
   const ln=(lb,a,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><td>'+lb+'</td>'+D.map(d=>'<td class="n">'+a.filter(x=>x.data===d).length+'</td>').join('')+'<td class="n tt">'+a.length+'</td></tr>';
-  el.innerHTML='<section class="card pxs"><div class="ch"><span class="mark"></span><h2>Portal x Sensr · Fila SEPHORA - NATAL</h2><span class="note">chamado do portal que virou chamado no Sensr não entra em Abertos no Sensr · clique para ver</span></div>'+
+  el.innerHTML='<section class="card pxs"><div class="ch"><span class="mark"></span><h2>Portal x Sensr · Fila SEPHORA - NATAL</h2><span class="note">somente lojas com técnico em loja · clique para ver</span></div>'+
     '<div class="pxg"><div class="pxb">'+B.map((b,i)=>'<button type="button" data-px="'+i+'"><small>'+b[0]+'</small><b>'+nf.format(b[1])+'</b><span>'+b[2]+'</span></button>').join('')+'</div>'+
     '<div class="pxt"><table><tr><th>Por dia</th>'+D.map(d=>'<th class="n">'+fmtD(d).slice(0,5)+'</th>').join('')+'<th class="n">Total</th></tr>'+
-      ln('Abertos no portal',W)+ln('Fila SEPHORA - NATAL',nat,'sb')+ln('Somente no portal',so,'sb')+ln('Abertos no Sensr',S)+ln('Total de chamados',W.concat(S),'ft')+'</table></div></div></section>';
+      ln('Abertos no portal',W)+ln('Fila SEPHORA - NATAL',nat,'sb')+ln('Abertos no Sensr',S)+ln('Total de chamados',W.concat(S),'ft')+'</table></div></div></section>';
   el.querySelectorAll('[data-px]').forEach(b=>b.onclick=()=>B[+b.dataset.px][3]());
 }
 /* ---------- detalhes do total geral ---------- */
@@ -580,7 +580,7 @@ function drawReport(report){
  const acionamentos=report.acionamentos.map(a=>({...a,hora:hora(a.hora),
    cat:a.cat===CHK?CHK:a.cat==='Cadastro de produto'?'Erro Cadastro do Produto':SephoraCore.techCats.includes(a.cat)?a.cat:'Outro',origem:a.equip==='Abertura de Loja'?'Health Check':'Técnico',
    st0:a.status==='Apoio Service Desk'?'Escalado para Service Desk':/^Resolvido/i.test(a.status||'')?'Resolvido':'Pendente',
-   status:!a.chamado?'Somente no portal':a.aberto?'Em andamento':'Resolvido',
+   status:a.aberto?'Em andamento':'Resolvido',
    tipo:['Incidente','Requisição'].includes(a.tipo)?a.tipo:(a.cat==='Dúvida de procedimento'?'Requisição':'Incidente'),resumo:a.resumo||''}))
  const semFiltro=!F.de||F.de===$('fDe').min&&F.ate===$('fAte').max
  if(semFiltro)F.de=F.ate=''
