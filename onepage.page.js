@@ -26,7 +26,7 @@ async function capturar(){
  await carregarCapturador()
  if(document.fonts)await document.fonts.ready
  // Sempre o layout de computador, mesmo quando exportado do celular ou de tela pequena.
- return html2canvas(document.querySelector('.app'),{scale:2,backgroundColor:'#F5F5F5',logging:false,windowWidth:1600,windowHeight:1000,scrollX:0,scrollY:0,onclone:d=>{
+ return html2canvas(document.querySelector('.app'),{scale:2,backgroundColor:'#F5F5F5',logging:false,windowWidth:1600,windowHeight:1100,scrollX:0,scrollY:0,onclone:d=>{
   const s=d.createElement('style')
   s.textContent='.app{width:1600px!important;padding:0 20px 14px!important;min-height:0!important}.hdr{margin:0 -20px!important}#cloudBar,.rail{display:none!important}#op .lj span{overflow:visible}'
   d.head.appendChild(s)
